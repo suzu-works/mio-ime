@@ -497,11 +497,20 @@ void RolloverLocked(State& s, const std::string& month) {
     RecapData finished = s.data;
     finished.set_notified(false);
     ArchiveMonth(finished);
-    WriteFile(/*previous=*/true, finished);
-    s.notice_waiting = true;
+    // Not when the clock went back: that month is not over.
+    if (finished.month() < month) {
+      WriteFile(/*previous=*/true, finished);
+      s.notice_waiting = true;
+    }
   }
   s.data = RecapData();
+  // The clock (or the time zone) went back and forth: the month goes on from
+  // what it had, which would be written over otherwise.
+  for (RecapData& m : ReadArchive()) {
+    if (m.month() == month) s.data = std::move(m);
+  }
   s.data.set_month(month);
+  s.data.set_notified(false);
   s.dirty = true;
 }
 

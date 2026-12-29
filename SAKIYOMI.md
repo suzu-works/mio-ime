@@ -2822,3 +2822,5 @@ the lines with the mouse and says what is wrong.
   new session) switched it off, and it came back only after the settings were
   saved. The server no longer asks for it. The gray text after Space and the
   topic of the text do not depend on it. The code stays (mobile, evaluation).
+- 月末まとめ: when the clock goes back to a finished month, that month goes on
+  from what it had instead of being written over.

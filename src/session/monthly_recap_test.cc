@@ -284,6 +284,27 @@ TEST_F(MonthlyRecapFileTest, FinishedMonthsAreKeptForTheComparison) {
   EXPECT_FALSE(FileUtil::FileExists(MonthlyRecap::ArchivePath()).ok());
 }
 
+TEST_F(MonthlyRecapFileTest, AClockThatGoesBackLosesNothing) {
+  MonthlyRecap::Apply(true, "");
+  month_ = "2026-12";
+  MonthlyRecap::RecordCommit("会議の資料です", "a.exe");
+  month_ = "2027-01";
+  MonthlyRecap::RecordCommit("年賀状", "a.exe");
+  EXPECT_TRUE(MonthlyRecap::TakeNotice());
+  month_ = "2026-12";
+  MonthlyRecap::RecordCommit("旅行", "a.exe");
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
+  month_ = "2027-01";
+  MonthlyRecap::RecordCommit("初夢", "a.exe");
+  MonthlyRecap::FlushForTest();
+  const std::vector<RecapData> months = MonthlyRecap::StoredMonths();
+  ASSERT_EQ(months.size(), 2);
+  EXPECT_EQ(months[0].month(), "2027-01");
+  EXPECT_EQ(months[0].chars(), 5);
+  EXPECT_EQ(months[1].month(), "2026-12");
+  EXPECT_EQ(months[1].chars(), 9);
+}
+
 TEST_F(MonthlyRecapFileTest, ArchiveKeepsOneYear) {
   MonthlyRecap::Apply(true, "");
   std::string long_text;
