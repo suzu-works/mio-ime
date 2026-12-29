@@ -359,7 +359,9 @@ def browser():
         before = value(t); m = len(CALLS)
         for ch in 'asitanoyotei': tap(ch, 0.01); time.sleep(0.05)
         time.sleep(1.2); typed = value(t)
+        mc = len(CALLS)
         press(*target_of_click(t, c)); time.sleep(1.2)
+        say('TYPING-CALLS', sid, json.dumps([f'{d} {x} {y}'.strip() for d, x, y in CALLS[mc:] if not x.startswith('TEST_SEND')], ensure_ascii=False))
         st = ask()
         say('TYPING-DETAIL', sid, 'active', st['active'], 'events', json.dumps(st['log'][-10:], ensure_ascii=False))
         left = len(cand_windows())
@@ -369,6 +371,9 @@ def browser():
         say('TYPING', sid, 'window left', len(cand_windows()), 'while typing', json.dumps(typed.replace(before, '', 1) if before else typed, ensure_ascii=False),
             'after click', json.dumps(value(t), ensure_ascii=False), 'before', json.dumps(before, ensure_ascii=False))
         if n == 1: shot('typing-' + f'{t}-{c}', (0, 0, 1200, 850))
+        if cand_windows():          # does it go when a field gets the focus again?
+            press(*target_of_click(t, 'other')); time.sleep(1.2)
+            say('TYPING-REFOCUS', sid, 'window left', len(cand_windows()), 'value', json.dumps(value(t), ensure_ascii=False))
 
     def committed(t, n):
         sid = f'{APP}/{t}/enter#{n}'
