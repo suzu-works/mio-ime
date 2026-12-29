@@ -373,7 +373,8 @@ def browser():
     def committed(t, n):
         sid = f'{APP}/{t}/enter#{n}'
         reset('kana'); press(*target_of_click(t, 'same')); time.sleep(0.6)
-        letters = {'i': 'mangekyouwomawasu', 't': 'kazamidoriwomiru', 'c': 'toudaimorininaru'}[t]
+        # the word alone: what was typed after it before is what is offered next
+        letters = {'i': 'mangekyou', 't': 'kazamidori', 'c': 'toudaimori'}[t]
         m = len(CALLS)
         for ch in letters: tap(ch, 0.01); time.sleep(0.05)
         time.sleep(1.2); key(0x0D); time.sleep(1.6)
