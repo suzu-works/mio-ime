@@ -13,6 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {ver: released, mode: aj, aj: art, shard: "0/1"}
+          - {ver: 52472121392, mode: aj, aj: art, shard: "0/1"}
           - {ver: released, mode: aj, aj: ctx, shard: "0/2"}
           - {ver: released, mode: aj, aj: ctx, shard: "1/2"}
           - {ver: 52472121392, mode: aj, aj: ctx, shard: "0/2"}
