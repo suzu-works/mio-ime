@@ -2828,3 +2828,10 @@ the lines with the mouse and says what is wrong.
   no text (TSFTextStore::RequestLock), so the text left in a field is then
   committed on the server alone (CommitLeftTextWithoutDocument) and the old
   composition is ended before anything new is written.
+- A click in Chromium while something is being typed: the browser keeps the text
+  as it is shown, gray words included, and what the TIP takes out while the
+  browser ends the composition is not looked at. After a live conversion it may
+  not tell at all (1.2.58: the text before the click position was replaced by
+  the next word, 18 of 18). So the TIP commits by itself when the mouse is
+  pressed, before the browser hears of it (`TipEditSession::CommitBeforeClick`,
+  a mouse hook of that thread, only while something is being typed there).
