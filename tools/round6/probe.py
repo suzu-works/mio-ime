@@ -23,13 +23,21 @@ def describe(kind, data):
 
 
 lib.describe = describe
-say(ps("Set-Clipboard -Value '紫陽花の栞'"))
-for i in range(4):
-    for n in (0, 1, 2, 3):
-        for k in ('kazamidori', 'womiru'):
-            letters(k); time.sleep(1.2)
-            for _ in range(n): tap('space'); time.sleep(0.6)
-            tap('enter'); time.sleep(1.6)
-            say('AFTER', i, 'spaces', n, k, J(a.text())[-40:], 'windows', len(cand_windows()))
-            if cand_windows(): shot(f'probe-{i}-{n}-{k}', (100, 80, 900, 420))
+def one(tag, app, k):
+    app.set(); letters(k); time.sleep(1.2); tap('enter'); time.sleep(1.6)
+    say('AFTER', tag, k, 'windows', len(cand_windows()))
+    if cand_windows(): shot(f'probe-{tag}-{k}', (100, 80, 900, 420))
+    esc(); app.set()
+
+
+for i in range(3):
+    for k in ('kazamidori', 'womiru'): one(f'start{i}', a, k)
+for i in range(3):
+    lib.save_settings(); a.front()
+    for k in ('kazamidori', 'womiru', 'kazamidori'): one(f'saved{i}', a, k)
+b = lib.notepad(200, 420)
+a.front()
+for k in ('kazamidori', 'womiru', 'kazamidori'): one('after-another-app-started', a, k)
+lib.save_settings(); a.front()
+for k in ('kazamidori', 'womiru', 'kazamidori'): one('saved-again', a, k)
 say('DONE')

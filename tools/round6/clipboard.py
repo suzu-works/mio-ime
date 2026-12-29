@@ -18,6 +18,7 @@ def later(minutes):
 
 def commit(a, keys, tag):
     """Types a sentence, Enter, and returns what is offered next."""
+    lib.save_settings(); a.front()      # the next-word list is on (see lib)
     a.set(); m = len(CALLS); letters(keys); time.sleep(1.2); tap('enter'); time.sleep(1.6)
     out = CALLS[m:]
     offered = []

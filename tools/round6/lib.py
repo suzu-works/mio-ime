@@ -82,6 +82,12 @@ def set_plain(v):
     i = cp.Input(type=cp.Input.SET_CONFIG); i.config.CopyFrom(c); ipc(i); time.sleep(0.6)
 
 
+def save_settings():
+    """What saving the settings does. It also turns the next-word list back on:
+    every application that starts sends SET_REQUEST, which turns it off."""
+    set_plain(True); set_plain(False)
+
+
 # ---- what an application sends and gets (frida) ----
 HOOK = r"""
 const k = Process.getModuleByName('kernelbase.dll');

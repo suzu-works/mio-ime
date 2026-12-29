@@ -375,6 +375,7 @@ def browser():
         reset('kana'); press(*target_of_click(t, 'same')); time.sleep(0.6)
         # the word alone: what was typed after it before is what is offered next
         letters = {'i': 'mangekyou', 't': 'kazamidori', 'c': 'toudaimori'}[t]
+        if n > 1: lib.save_settings()       # #1: as it is after the page loaded
         m = len(CALLS)
         for ch in letters: tap(ch, 0.01); time.sleep(0.05)
         time.sleep(1.2); key(0x0D); time.sleep(1.6)
