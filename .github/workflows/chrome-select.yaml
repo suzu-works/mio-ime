@@ -1,6 +1,6 @@
 name: Chrome select (Windows)
-# Seventh round: the released mio (old) and the next build (new), typed and
-# clicked on a test machine. Records only; nothing is built or published.
+# Eighth round: the released mio (old), the next build (new, 0f4b114) and a
+# trial build for the address bar (b, f934b3a). Records only.
 on:
   push:
     branches: [wip/chrome-select]
@@ -14,34 +14,34 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "old", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "new", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "modes", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "clipboard", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "learned", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "chrome", "rep": "t", "args": "chrome t drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "new", "suite": "chrome", "rep": "c", "args": "chrome c drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "new", "suite": "chrome", "rep": "i", "args": "chrome i drag kana other,margin henkan,space idle none,henkan,space,eisu,a,kyou,tab,enter"}
-          - {"ver": "old", "suite": "private", "rep": "chrome", "args": "chrome"}
-          - {"ver": "old", "suite": "private", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "leave", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "leave", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "leave", "rep": "electron", "args": "electron"}
-          - {"ver": "new", "suite": "private", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "private", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "enterwin", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "enterwin", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "notepad", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "settings", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "shelf", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "sync", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "recapclock", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "mix", "rep": "chrome-typing", "args": "chrome typing"}
+          - {"ver": "old", "suite": "danger", "rep": "chrome-typing", "args": "chrome typing 2"}
+          - {"ver": "old", "suite": "mix", "rep": "chrome-conv", "args": "chrome conv"}
+          - {"ver": "old", "suite": "danger", "rep": "chrome-conv", "args": "chrome conv 2"}
+          - {"ver": "old", "suite": "mix", "rep": "chrome-live", "args": "chrome live"}
+          - {"ver": "old", "suite": "danger", "rep": "chrome-live", "args": "chrome live 2"}
+          - {"ver": "old", "suite": "mix", "rep": "edge-typing", "args": "edge typing"}
+          - {"ver": "old", "suite": "danger", "rep": "edge-typing", "args": "edge typing 2"}
+          - {"ver": "old", "suite": "mix", "rep": "edge-conv", "args": "edge conv"}
+          - {"ver": "old", "suite": "danger", "rep": "edge-conv", "args": "edge conv 2"}
+          - {"ver": "old", "suite": "mix", "rep": "edge-live", "args": "edge live"}
+          - {"ver": "old", "suite": "danger", "rep": "edge-live", "args": "edge live 2"}
+          - {"ver": "old", "suite": "mix", "rep": "electron-typing", "args": "electron typing"}
+          - {"ver": "old", "suite": "danger", "rep": "electron-typing", "args": "electron typing 2"}
+          - {"ver": "old", "suite": "mix", "rep": "electron-conv", "args": "electron conv"}
+          - {"ver": "old", "suite": "danger", "rep": "electron-conv", "args": "electron conv 2"}
+          - {"ver": "old", "suite": "mix", "rep": "electron-live", "args": "electron live"}
+          - {"ver": "old", "suite": "danger", "rep": "electron-live", "args": "electron live 2"}
+          - {"ver": "old", "suite": "record", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "record", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "taskbar", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "address", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "address", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "gray", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "notepad8", "rep": 1, "args": ""}
           - {"ver": "old", "suite": "upgrade", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "sitepic", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "msime", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "msime", "rep": "edge", "args": "edge"}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
@@ -51,6 +51,7 @@ jobs:
             tools/chrome_select
             tools/round6
             tools/round7
+            tools/round8
       - uses: actions/checkout@v6
         with:
           ref: 8f8ae8700b432f831fc3412520afee8062aaf864
@@ -67,22 +68,17 @@ jobs:
         run: |
           set -eu
           mkdir -p w/pb w/n
-          if [ "${{ matrix.ver }}" = old ]; then
-            curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
-          else
-            gh run download 52450401549 --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
-            mv w/n/*.msi w/x.msi
-          fi
-          cp w/x.msi w/new.msi
-          if [ "${{ matrix.suite }}" = upgrade ]; then
-            gh run download 52450401549 --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
-            cp w/n/*.msi w/new.msi
-            sha256sum w/new.msi
-            curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
-          fi
-          if [ "${{ matrix.suite }}" = leave ] && [ "${{ matrix.args }}" = electron ]; then
-            mkdir -p w/el && cp tools/round7/el/* w/el/ && (cd w/el && npm install --no-audit --no-fund electron@38)
-          fi
+          old=https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi
+          get() { gh run download "$1" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n; mv w/n/*.msi "$2"; }
+          case "${{ matrix.ver }}" in
+            old) curl -fsSL --retry 5 -o w/x.msi "$old" ;;
+            new) get 52472121392 w/x.msi ;;
+            b) get 52472124852 w/x.msi ;;
+          esac
+          if [ "${{ matrix.suite }}" = upgrade ]; then get 52472121392 w/new.msi; sha256sum w/new.msi; fi
+          case "${{ matrix.args }}" in
+            electron*) mkdir -p w/el && cp tools/round7/el/* w/el/ && (cd w/el && npm install --no-audit --no-fund electron@38) ;;
+          esac
           sha256sum w/x.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
       - name: Type
@@ -95,8 +91,8 @@ jobs:
           case "${{ matrix.suite }}" in
             std) python -u tools/round6/std/real.py w new-slip ;;
             amode) python -u tools/round6/amode/real.py w new-quick ;;
-            modes|clipboard|learned|probe) python -u tools/round6/${{ matrix.suite }}.py w ;;
-            chrome|flow) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
-            leave|private|enterwin) python -u tools/round7/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
-            notepad|settings|shelf|sync|upgrade|sitepic|recapclock) python -u tools/round7/${{ matrix.suite }}.py w ;;
+            chrome) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
+            leave) python -u tools/round7/leave.py w ${{ matrix.args }} ;;
+            notepad|upgrade) python -u tools/round7/${{ matrix.suite }}.py w ;;
+            *) python -u tools/round8/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
           esac

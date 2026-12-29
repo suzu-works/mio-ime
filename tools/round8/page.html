@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>leave</title>
+<style>
+body{margin:0;font:20px "MS Gothic";height:700px;position:relative;overflow:hidden}
+.f{position:absolute;left:40px;width:560px;font:20px "MS Gothic";line-height:30px;margin:0;box-sizing:border-box;border:1px solid #888;padding:2px 4px}
+#i{top:40px;height:36px} #t{top:100px;height:90px;resize:none} #c{top:210px;height:80px}
+#o{top:320px;height:36px} #pw{top:380px;height:36px} #s{top:440px;height:36px}
+#button{top:500px;height:36px;width:200px}
+#fr{position:absolute;left:40px;top:560px;width:560px;height:60px;border:1px solid #444}
+</style>
+<input class="f" id="i" autocomplete="off" spellcheck="false">
+<textarea class="f" id="t" spellcheck="false"></textarea>
+<div class="f" id="c" contenteditable="true" spellcheck="false"></div>
+<input class="f" id="o" autocomplete="off" spellcheck="false">
+<input class="f" id="pw" type="password">
+<input class="f" id="s" type="search" autocomplete="off" spellcheck="false">
+<button class="f" id="button">ボタン</button>
+<iframe id="fr" srcdoc="<meta charset=utf-8><body style='margin:0'><input id=fi autocomplete=off style='width:520px;height:36px;margin:8px;font:20px MS Gothic'>"></iframe>
+<script>
+const $=id=>document.getElementById(id), log=[];
+const fi=()=>$('fr').contentDocument.getElementById('fi');
+let clears=null;
+$('button').addEventListener('click',()=>{if(clears){if($(clears).tagName==='DIV')$(clears).innerHTML='';else $(clears).value='';}});
+function preset(v){for(const [k,x] of Object.entries(v)){if(k==='c')$(k).textContent=x;else $(k).value=x;}}
+function reset(){clears=null;
+  if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+  for(const k of ['i','t','o','pw','s'])$(k).value=''; $('c').innerHTML=''; if(fi()){fi().value=''; fi().blur();} log.length=0;
+}
+for(const k of ['compositionstart','compositionend','focusin','focusout'])
+  document.addEventListener(k,e=>log.push([k,e.data??'',(e.target&&e.target.id)||'']),true);
+function state(){
+  const a=document.activeElement, r=x=>{const b=x.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]};
+  const rects={}; for(const k of ['i','t','c','o','pw','s','button','fr'])rects[k]=r($(k));
+  return {active:(a&&a.id)||(a&&a.tagName), values:{i:$('i').value,t:$('t').value,c:$('c').innerText,o:$('o').value,pw:$('pw').value,s:$('s').value,fr:fi()?fi().value:''}, rects, log};
+}
+let seq=0;
+async function poll(){
+  try{
+    const c=await (await fetch('/cmd')).json();
+    if(c.seq!==seq){seq=c.seq; if(c.do==='reset')reset(); else if(c.do.startsWith('set:'))preset(JSON.parse(c.do.slice(4))); else if(c.do.startsWith('clears:'))clears=c.do.slice(7); await fetch('/state',{method:'POST',body:JSON.stringify({seq,state:state()})});}
+  }catch(e){}
+  setTimeout(poll,30);
+}
+poll();
+</script>
