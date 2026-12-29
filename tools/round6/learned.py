@@ -5,6 +5,9 @@ import lib
 from pywinauto import Desktop
 
 start()
+c = config(); c.use_live_conversion = False; c.use_zenz_live_correction = False
+i = cp.Input(type=cp.Input.SET_CONFIG); i.config.CopyFrom(c); lib.ipc(i); time.sleep(1)
+say('CONFIG live', config().use_live_conversion, 'zenz', config().use_zenz_live_correction)
 a = lib.notepad()
 b = lib.other_app()
 lib.hook(a.pid); lib.hook(b.pid)
@@ -71,8 +74,8 @@ def fix_look(tag):
 def teach():
     for i in range(3): pick(b, 'kouenn', '公演', 'B')
     for i in range(3): pick(a, 'kouenn', '講演', 'A')
-    for i in range(3): pick(a, '3', '３', 'A')
-    for i in range(3): pick(b, '3', '3', 'B', True)
+    for i in range(3): pick(a, '3', '3', 'A', True)
+    for i in range(3): pick(b, '3', '３', 'B', True)
     # the automatic correction taken back
     fix_look('fix-before-reject')
     a.front(); a.set(); CALLS.clear(); letters('arigatougosaimasu'); time.sleep(1.5); seen = [shown()]; tap('back'); time.sleep(1.0); seen.append(shown()); esc(); a.set()
@@ -84,7 +87,7 @@ def teach():
         pick(a, 'kousei', '更生', 'A slip')
     time.sleep(32)
     pick(b, 'kouenn', '公演', 'B flush')          # writes what waited for 30 seconds
-    pick(b, '3', '3', 'B flush number', True)
+    pick(b, '3', '３', 'B flush number', True)
     letters('kousrei'); time.sleep(1.0); esc(); a.set()
     pick(a, 'kousei', '更生', 'A slip again')
 
@@ -123,23 +126,19 @@ def settings():
     set_scale(150); time.sleep(3)
     subprocess.Popen([str(lib.DIR / 'mozc_tool.exe'), '--mode=config_dialog']); time.sleep(7)
     w = window(['mio の設定']); time.sleep(1)
-    user32.ShowWindow(w.handle, 3); time.sleep(1.5)
+    place(w.handle, 40, 0, 1120, 1020); time.sleep(1.5)
     press(control(w, '学習と履歴', 'CheckBox'))
     return w
 
 
 def card_picture(w):
-    """The card with the buttons that delete, scrolled into view."""
-    r = w.rectangle(); mouse_move((r.left + r.right) // 2, (r.top + r.bottom) // 2)
-    for _ in range(40): wheel(1)
-    time.sleep(0.3)
-    for _ in range(60):
-        head = control(w, '覚えた内容を消す', 'Text')
-        if head is not None:
-            hr = head.rectangle()
-            if 0 < hr.top < r.top + (r.bottom - r.top) * 0.2: break
-        wheel(1 if head is not None and head.rectangle().top < r.top else -1); time.sleep(0.25)
-    time.sleep(1)
+    """The card with the buttons that delete: the scroll bar pulled to the end."""
+    r = w.rectangle(); say('window', (r.left, r.top, r.right, r.bottom))
+    x = r.right - 18
+    top = r.top + (r.bottom - r.top) // 3
+    move_abs(x, top); time.sleep(0.2); mouse(0x0002); time.sleep(0.2)
+    for k in range(1, 21): move_abs(x, top + (r.bottom - top - 8) * k / 20); time.sleep(0.03)
+    mouse(0x0004); time.sleep(1.5)
     buttons = []
     for c in w.descendants(control_type='Button'):
         t = c.window_text()

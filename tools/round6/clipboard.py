@@ -52,8 +52,8 @@ for n, word in enumerate(CONTROL, 1):
     a = first_app(); clip(word)
     commit(a, 'ohayougozaimasu', f'control{n} A ({word})')
     b = lib.notepad(200, 420); lib.hook(b.pid)
-    got = commit(b, 'kyouhaiitennkidesu', f'control{n} B')
-    say('COPY control', n, word, 'offered in B:', word in got)
+    seen = [word in commit(b, k, f'control{n} B') for k in ('kyouhaiitennkidesu', 'yorosikuonegaisimasu', 'asitamoganbarimasu')]
+    say('COPY control', n, word, 'offered in B (no clock change):', seen)
     a.close(); b.close()
 # the copy is 11 minutes old when B is used
 for n, word in enumerate(OLD_COPIES, 1):
