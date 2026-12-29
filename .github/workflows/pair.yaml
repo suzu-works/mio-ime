@@ -13,20 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: released, mode: aj, aj: art, shard: "0/1"}
-          - {ver: 52472121392, mode: aj, aj: art, shard: "0/1"}
-          - {ver: released, mode: aj, aj: ctx, shard: "0/4"}
-          - {ver: released, mode: aj, aj: ctx, shard: "1/4"}
-          - {ver: released, mode: aj, aj: ctx, shard: "2/4"}
-          - {ver: released, mode: aj, aj: ctx, shard: "3/4"}
-          - {ver: 52472121392, mode: aj, aj: ctx, shard: "0/4"}
-          - {ver: 52472121392, mode: aj, aj: ctx, shard: "1/4"}
-          - {ver: 52472121392, mode: aj, aj: ctx, shard: "2/4"}
-          - {ver: 52472121392, mode: aj, aj: ctx, shard: "3/4"}
-          - {ver: released, mode: aj, aj: noctx, shard: "0/4"}
-          - {ver: released, mode: aj, aj: noctx, shard: "1/4"}
-          - {ver: released, mode: aj, aj: noctx, shard: "2/4"}
-          - {ver: released, mode: aj, aj: noctx, shard: "3/4"}
+          - {ver: released, mode: aj, aj: vert, shard: "0/1"}
+          - {ver: 52472121392, mode: aj, aj: vert, shard: "0/1"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:

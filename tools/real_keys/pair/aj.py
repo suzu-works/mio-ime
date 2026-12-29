@@ -87,14 +87,15 @@ def article():
             for ch in keys: key(ch)
             time.sleep(1.5); live = value(); tap('space'); time.sleep(0.35); got = value(); time.sleep(1.2); late = value()
             say('ART', n, i, 'live', live, 'space', got, 'late', late, 'ok', [nfkc(v).lower() in {nfkc(w).lower() for w in want} for v in (live, got, late)]); leave()
-    h = edge('vert'); p = W / 'box.html'
-    p.write_text('<meta charset=utf-8><title>box v</title><style>textarea{writing-mode:vertical-rl;width:800px;height:640px;font-size:26px}</style><textarea autofocus></textarea>', 'utf-8')
-    place(h, 60, 20, 900, 740); focus(h); time.sleep(0.5); tap_code(0x74); time.sleep(3); click(400, 400); time.sleep(1)
-    tap('kanji'); time.sleep(0.8)      # its own window: again in A at first
+def vertical():
+    place(EH, 60, 20, 900, 740); time.sleep(1); put('')
     for ch in 'kijinokousei': key(ch)
-    time.sleep(1.5); shot('vert-live'); tap('space'); time.sleep(0.8); tap('space'); time.sleep(1.2); shot('vert-list'); leave()
+    time.sleep(1.5); say('vert', value()); shot('vert-live'); tap('space'); time.sleep(0.8); tap('space'); time.sleep(1.5)
+    say('vert list', value(), [w for w in windows() if 'andidate' in w[2]]); shot('vert-list'); leave()
+if how == 'vert': PAGE = PAGE.replace(b'width:95%;height:300px;font-size:22px', b'writing-mode:vertical-rl;width:800px;height:620px;font-size:26px')
 open_field()
 if how == 'art': article(); items = []
+if how == 'vert': vertical(); items = []
 for k, x in enumerate(items):
     if k % n0 != i0 or (how == 'noctx' and not x['context_text']): continue
     live, got, late, same = one(x); want = {nfkc(w) for w in x['expected_output']}
