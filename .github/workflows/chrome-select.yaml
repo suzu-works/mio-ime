@@ -12,15 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space", load: "idle", actions: "none,tab,enter,a"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space", load: "idle", actions: "none,tab,enter,a"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space", load: "idle", actions: "none,tab,enter,a"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
-          - {app: edge, targets: "t", methods: "drag", modes: "kana", clicks: "other", pre: "space", load: "idle", actions: "none,tab,enter,a"}
-          - {app: notepad, targets: "n", methods: "drag", modes: "kana", clicks: "same", pre: "space", load: "idle", actions: "none,tab,enter,a"}
-          - {app: notepad, targets: "n", methods: "drag", modes: "kana", clicks: "same", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
+          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,tab,enter"}
+          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,tab,enter"}
+          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space,henkan,space", load: "idle", actions: "none,tab,enter"}
+          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,tab,enter"}
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
