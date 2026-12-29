@@ -3,12 +3,12 @@ comes back, goes to a filled field, leaves the window. "want" is what the
 fields must hold if nothing is lost, doubled or put elsewhere."""
 from r8 import *  # noqa
 from winput import _send
+import shutil
 APP, MODE, REP = sys.argv[2], sys.argv[3], int(sys.argv[4])
 start(); serve()
 other = lib.other_app()
 place(other.hw, 1220, 60, 600, 400)
-P = Page(APP)
-set_live(MODE == 'live'); say('LIVE', config().use_live_conversion)
+P = None
 PRE = '前から書いた文章です'
 DOG = ('いぬ', '犬', 'イヌ', '戌', '狗', '居ぬ', '往ぬ')
 CAT = ('ねこ', '猫', 'ネコ')
@@ -127,14 +127,16 @@ def one(name, f, n):
 NAMES = ['back_end', 'back_mid', 'pre_end', 'pre_mid', 'send', 'same_click', 'o_margin', 'o_direct', 'o_button',
          'alttab', 'otherwin', 'cand', 'cand0',
          'first_bs', 'first_enter', 'first_left', 'first_paste', 'first_abc'] + ([] if APP == 'electron' else ['newtab'])
-# Chrome ends compositions by itself once the window has lost the focus, so
-# the scenarios that leave the window come after all the others.
-AWAY = ('alttab', 'otherwin', 'newtab')
-for group in ([x for x in NAMES if x not in AWAY], [x for x in NAMES if x in AWAY]):
+# After some of these a browser starts to end compositions by itself (seen in
+# the released build), which hides what is being tested: every scenario gets a
+# browser of its own.
+for name in NAMES:
+    if P: P.close(); time.sleep(1); shutil.rmtree(W / ('profile-' + APP), ignore_errors=True)
+    P = Page(APP)
+    set_live(MODE == 'live'); say('LIVE', config().use_live_conversion)
     for n in range(1, REP + 1):
-        for f in ('i', 't', 'c'):
-            for name in group:
-                try: one(name, f, n)
-                except Exception as e:
-                    say('R', f'{APP}/{f}/{MODE}/{name}#{n}', J(dict(error=repr(e)))); time.sleep(1)
+        for f in ('i', 'c', 't'):
+            try: one(name, f, n)
+            except Exception as e:
+                say('R', f'{APP}/{f}/{MODE}/{name}#{n}', J(dict(error=repr(e)))); time.sleep(1)
 say('DONE danger')
