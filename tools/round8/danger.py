@@ -4,7 +4,9 @@ fields must hold if nothing is lost, doubled or put elsewhere."""
 from r8 import *  # noqa
 from winput import _send
 import shutil
-APP, MODE, REP = sys.argv[2], sys.argv[3], int(sys.argv[4])
+APP, MODES, REP = sys.argv[2], sys.argv[3].split(','), int(sys.argv[4])
+ONLY = sys.argv[5].split(',') if len(sys.argv) > 5 else None
+MODE = MODES[0]
 start(); serve()
 other = lib.other_app()
 place(other.hw, 1220, 60, 600, 400)
@@ -74,6 +76,14 @@ def one(name, f, n):
         if name == 'o_direct': want = ['先にあ' + c + 'った文' for c in CAT]
         else: want = ['先にあった文' + c for c in CAT]
         report(sid, go in want and gf == was, was=was, field=gf, other=go, submit_all=submits(m))
+    elif name == 'pw_direct':
+        clean(P); press(*P.end_of(f)); time.sleep(0.6)
+        CALLS.clear(); typ('asitanoyotei'); time.sleep(1.3)
+        if MODE == 'conv': key(0x20, 0.9)
+        was = val(f); m = len(CALLS)
+        press(*P.end_of('pw')); type_after('neko')
+        go, gf = val('pw'), val(f)
+        report(sid, go == 'neko' and gf == was, was=was, field=gf, other=go, fields=vals(), submit_all=submits(m))
     elif name in ('alttab', 'otherwin', 'newtab'):
         was, during = type_left(f); m = len(CALLS)
         press(*P.margin()); time.sleep(1.2)
@@ -126,17 +136,18 @@ def one(name, f, n):
 
 NAMES = ['back_end', 'back_mid', 'pre_end', 'pre_mid', 'send', 'same_click', 'o_margin', 'o_direct', 'o_button',
          'alttab', 'otherwin', 'cand', 'cand0',
-         'first_bs', 'first_enter', 'first_left', 'first_paste', 'first_abc'] + ([] if APP == 'electron' else ['newtab'])
+         'first_bs', 'first_enter', 'first_left', 'first_paste', 'first_abc', 'pw_direct'] + ([] if APP == 'electron' else ['newtab'])
 # After some of these a browser starts to end compositions by itself (seen in
 # the released build), which hides what is being tested: every scenario gets a
 # browser of its own.
-for name in NAMES:
-    if P: P.close(); time.sleep(1); shutil.rmtree(W / ('profile-' + APP), ignore_errors=True)
-    P = Page(APP)
-    set_live(MODE == 'live'); say('LIVE', config().use_live_conversion)
-    for n in range(1, REP + 1):
-        for f in ('i', 'c', 't'):
-            try: one(name, f, n)
-            except Exception as e:
-                say('R', f'{APP}/{f}/{MODE}/{name}#{n}', J(dict(error=repr(e)))); time.sleep(1)
+for MODE in MODES:
+    for name in (ONLY or NAMES):
+        if P: P.close(); time.sleep(1); shutil.rmtree(W / ('profile-' + APP), ignore_errors=True)
+        P = Page(APP)
+        set_live(MODE == 'live'); say('LIVE', config().use_live_conversion)
+        for n in range(1, REP + 1):
+            for f in ('i', 'c', 't'):
+                try: one(name, f, n)
+                except Exception as e:
+                    say('R', f'{APP}/{f}/{MODE}/{name}#{n}', J(dict(error=repr(e)))); time.sleep(1)
 say('DONE danger')

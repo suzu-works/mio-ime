@@ -1,6 +1,5 @@
 name: Chrome select (Windows)
-# Eighth round: the released mio (old), the next build (new, 0f4b114) and a
-# trial build for the address bar (b, f934b3a). Records only.
+# Ninth round: the released mio (old) against 1af3534 (new). Records only.
 on:
   push:
     branches: [wip/chrome-select]
@@ -14,8 +13,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "taskbar", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "taskbar", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "risk", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "risk", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "risk", "rep": "electron", "args": "electron"}
+          - {"ver": "old", "suite": "record9", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "perf", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "record9", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "perf", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "danger", "rep": "chrome", "args": "chrome typing,conv,live 2 pw_direct"}
+          - {"ver": "old", "suite": "danger", "rep": "edge", "args": "edge typing,conv,live 2 pw_direct"}
+          - {"ver": "old", "suite": "danger", "rep": "electron", "args": "electron typing,conv,live 2 pw_direct"}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
@@ -26,6 +33,7 @@ jobs:
             tools/round6
             tools/round7
             tools/round8
+            tools/round9
       - uses: actions/checkout@v6
         with:
           ref: 8f8ae8700b432f831fc3412520afee8062aaf864
@@ -46,10 +54,10 @@ jobs:
           get() { gh run download "$1" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n; mv w/n/*.msi "$2"; }
           case "${{ matrix.ver }}" in
             old) curl -fsSL --retry 5 -o w/x.msi "$old" ;;
-            new) get 52472121392 w/x.msi ;;
-            b) get 52472124852 w/x.msi ;;
+            new) get 52493093145 w/x.msi ;;
           esac
-          if [ "${{ matrix.suite }}" = upgrade ]; then get 52472121392 w/new.msi; sha256sum w/new.msi; fi
+          cp w/x.msi w/new.msi
+          if [ "${{ matrix.suite }}" = upgrade ]; then get 52493093145 w/new.msi; sha256sum w/new.msi; fi
           case "${{ matrix.args }}" in
             electron*) mkdir -p w/el && cp tools/round7/el/* w/el/ && (cd w/el && npm install --no-audit --no-fund electron@38) ;;
           esac
@@ -68,5 +76,6 @@ jobs:
             chrome) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
             leave) python -u tools/round7/leave.py w ${{ matrix.args }} ;;
             notepad|upgrade) python -u tools/round7/${{ matrix.suite }}.py w ;;
+            risk|record9|perf) python -u tools/round9/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
             *) python -u tools/round8/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
           esac
