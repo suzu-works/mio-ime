@@ -834,8 +834,11 @@ void MonthlyRecapDialog::Reload() {
           QStringLiteral("<b>%1</b>").arg(fresh.join(QStringLiteral("、"))));
     }
   }
-  add(QStringLiteral("続きの言葉を選んだ回数"),
-      QStringLiteral("<b>%1回</b>").arg(Number(current_.next_word_picks())));
+  // Months until 1.2.58 may have some; the list is not shown any more.
+  if (current_.next_word_picks() > 0) {
+    add(QStringLiteral("続きの言葉を選んだ回数"),
+        QStringLiteral("<b>%1回</b>").arg(Number(current_.next_word_picks())));
+  }
   Redraw();
 }
 

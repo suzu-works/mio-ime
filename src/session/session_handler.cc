@@ -207,19 +207,6 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
   last_create_session_time_ = absl::InfinitePast();
   table_manager_ = std::make_unique<composer::TableManager>();
   request_ = std::make_shared<commands::Request>();
-#ifdef _WIN32
-  // Run with you: show the "next word" candidates right after a commit on
-  // desktop Windows. To turn this off, remove the line below.
-  {
-    auto request = std::make_shared<commands::Request>();
-    // The setting "run_with_you_continuation" (default on) switches it off
-    // again, so that the IME behaves like plain Mozkey.
-    request->set_zero_query_suggestion(
-        PlainModeConfig(config::ConfigHandler::GetSharedConfig())
-            ->run_with_you_continuation());
-    request_ = std::move(request);
-  }
-#endif
   config_ = config::ConfigHandler::GetSharedConfig();
   session_config_ = PlainModeConfig(config_);
   key_map_manager_ = std::make_shared<keymap::KeyMapManager>(*config_);
@@ -300,17 +287,6 @@ void SessionHandler::UpdateSessions(
     engine_->ApplyConfig(*session_config_, *next_session_config);
     config_ = current_config;
     session_config_ = std::move(next_session_config);
-#ifdef _WIN32
-    // Run with you: follow the "continuation" setting (see the constructor).
-    if (!request &&
-        request_->zero_query_suggestion() !=
-            session_config_->run_with_you_continuation()) {
-      auto updated = std::make_shared<commands::Request>(*request_);
-      updated->set_zero_query_suggestion(
-          session_config_->run_with_you_continuation());
-      request_ = std::move(updated);
-    }
-#endif
   }
 
   if (request) {

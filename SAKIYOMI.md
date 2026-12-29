@@ -2817,6 +2817,8 @@ the lines with the mouse and says what is wrong.
   written over.
 - Update: the installer's checksum is looked at again right before it runs; a
   proxy that wants a sign-in (407) no longer stops the other ways.
-- Known, not changed: the client's SET_REQUEST (every new session) switches the
-  next-word list after Enter off until the settings are saved again. Whether it
-  should always show is the owner's decision.
+- The list of next words after Enter is not shown on Windows (the owner's
+  decision, 2026-12-29). It was meant to be, but the client's SET_REQUEST (every
+  new session) switched it off, and it came back only after the settings were
+  saved. The server no longer asks for it. The gray text after Space and the
+  topic of the text do not depend on it. The code stays (mobile, evaluation).
