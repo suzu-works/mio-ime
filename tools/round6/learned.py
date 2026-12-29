@@ -123,11 +123,10 @@ def press(c, wait=1.5):
 
 
 def settings():
-    # large enough for the whole page: nothing has to be scrolled
-    set_resolution(3840, 2160); time.sleep(4); set_scale(200); time.sleep(5); say('screen', screen_size(), get_scale())
+    set_scale(150); time.sleep(4); say('screen', screen_size(), get_scale()['now'])
     subprocess.Popen([str(lib.DIR / 'mozc_tool.exe'), '--mode=config_dialog']); time.sleep(7)
     w = window(['mio の設定']); time.sleep(1)
-    place(w.handle, 40, 0, 1500, 2070); time.sleep(2)
+    place(w.handle, 40, 0, 1100, 1030); time.sleep(2)
     press(control(w, '学習と履歴', 'CheckBox'))
     return w
 
@@ -135,6 +134,8 @@ def settings():
 def card_picture(w):
     """The card with the buttons that delete."""
     r = w.rectangle(); say('window', (r.left, r.top, r.right, r.bottom))
+    # the focus on the last row brings the whole card into view
+    control(w, '貼って覚えさせた言い回しを消す', 'Button').set_focus(); time.sleep(2)
     buttons = []
     for c in w.descendants(control_type='Button'):
         t = c.window_text()
@@ -150,7 +151,7 @@ def close(w):
     c = control(w, 'キャンセル', 'Button')
     if c is not None: press(c, 2)
     if window(['mio の設定'], 2): w.close(); time.sleep(2)
-    set_scale(100); time.sleep(3); set_resolution(1920, 1080); time.sleep(4)
+    set_scale(100); time.sleep(3)
 
 
 def forget(w, name, answer):
@@ -158,8 +159,8 @@ def forget(w, name, answer):
     if btn is None: say('BUTTON', name, 'NOT FOUND'); return False
     try: btn.iface_scroll_item.ScrollIntoView(); time.sleep(0.8)
     except Exception as e: say('scroll', e)
-    q = btn.rectangle()
-    if q.bottom > screen_size()[1] - 100: say('BUTTON', name, 'NOT ON SCREEN', (q.top, q.bottom)); return False
+    btn.set_focus(); time.sleep(1.5); q = btn.rectangle(); r = w.rectangle()
+    if q.bottom > min(r.bottom, screen_size()[1]) - 60: say('BUTTON', name, 'NOT ON SCREEN', (q.top, q.bottom)); shot('offscreen', full=True); return False
     press(btn, 2)
     box_button = None
     for x in Desktop(backend='uia').windows():
