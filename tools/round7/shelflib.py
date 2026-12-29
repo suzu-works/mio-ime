@@ -1,6 +1,7 @@
 """The copy shelf, used with the mouse: where its cards are is computed from
 the window's size (100% scale: header 36, search box 34, a card 52 + 4)."""
 from r7 import *  # noqa
+from winput import _send
 import lib
 
 SHIFT, CTRL = 0xA0, 0xA2

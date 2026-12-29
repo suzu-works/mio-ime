@@ -2,6 +2,7 @@
 Shift held, pinned cards over a restart (and over an unreadable file), the blue
 button, a taskbar that hides itself."""
 from r7 import *  # noqa
+from winput import _send
 import shelflib as S
 lib.start()
 c = config(); c.run_with_you_copy_shelf_seconds = 0

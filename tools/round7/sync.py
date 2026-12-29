@@ -55,18 +55,24 @@ def look(tag):
 
 
 look('fresh')
-# the first of each kind: written at once
+def numbers():
+    for k in ('3', '5'):
+        fresh(); typ(k); time.sleep(0.9); key(0x20, 0.6); key(0x20, 0.6); key(0x0D, 0.6); say('NUMBER', k, a.text())
+
+
+# one of each kind, then 31 seconds, then one of each again (each file is
+# written then), then more, inside the 30 seconds, and the server ends at once
 for _ in range(2): pick('kouenn', '公演')
-pick('3', '３', True); pick('3', '３', True)
+numbers()
 reject('arigatougosaimasu')
-for _ in range(2): slip('kousrei', 'kousei', '更生')
-show('first')
+slip('kousrei', 'kousei', '更生')
+time.sleep(31)
+pick('kouenn', '公演'); numbers(); reject('arigatougosaimasu'); slip('kousrei', 'kousei', '更生')
 t0 = time.time()
-# the second of each kind, inside the 30 seconds, and the server ends at once
-for _ in range(3): pick('kikann', '帰還')
-pick('5', '５', True); pick('5', '５', True)
-reject('ohayougozaimasu')
-for _ in range(2): slip('gakou', 'gakkou', '学校')
+show('first')
+for _ in range(2): pick('kikann', '帰還')
+fresh(); typ('kakuninnoneagisimasu'); time.sleep(1.1); key(0x20, 0.9); x = shown(); key(0x20, 0.9); say('SPACE2', J([x, shown()])); key(0x0D, 0.5)
+slip('kousrei', 'kousei', '更生')
 show('before-end')
 say('server', server(), 'seconds since first', int(time.time() - t0))
 lib.ipc(cp.Input(type=cp.Input.SHUTDOWN)); time.sleep(5)

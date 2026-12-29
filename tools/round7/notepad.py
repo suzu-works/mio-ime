@@ -2,7 +2,7 @@
 from r7 import *  # noqa
 lib.start()
 a = lib.notepad(); b = lib.other_app()
-place(b.h, 1220, 60, 600, 400)
+place(b.hw, 1220, 60, 600, 400)
 lib.hook(a.pid)
 for mode in ('typing', 'conv', 'live'):
     set_live(mode == 'live')

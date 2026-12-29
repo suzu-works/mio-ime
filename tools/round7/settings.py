@@ -137,28 +137,33 @@ def rows():
 
 
 put(run_with_you_typing_history=False, use_live_conversion=False)
-OLD_WORDS = ['kyouha', 'kaiginosiryouwo', 'okurimasu']
+# A learned row is put in the file; the server writes it again every 25th
+# commit (the count is kept in the file), at most once in 30 seconds.
+SEED = 'meta\tcommits\t24\nlearn\tかいぎ\t資料テスト\t3\t0\t2\n'
+
+
+def one():
+    typ('a', 0.02); time.sleep(0.15); key(0x0D, 0.2)
+
+
 for n in (1, 2, 3):
-    for _ in range(3):
-        for k in OLD_WORDS: commit(k)
-    time.sleep(35)
-    for k in OLD_WORDS: commit(k)
-    say('NEXT', n, 'taught', None if rows() is None else len(rows()), J(rows()))
-    w = settings('学習と履歴'); scroll_down(w)
+    lib.ipc(cp.Input(type=cp.Input.SHUTDOWN)); time.sleep(3)
+    (PROFILE / 'continuation_learned.tsv').write_text(SEED, 'utf-8', newline='\n')
+    subprocess.Popen([lib.BROKER, '--mode=prelaunch_processes']); time.sleep(10)
+    a.front(); esc(); a.set(); one(); t0 = time.time(); time.sleep(1)
+    for _ in range(24): one()
+    say('NEXT', n, 'written', J(rows()), 'after', int(time.time() - t0))
+    w = settings('学習と履歴'); scroll_down(w, 25)
     b = find_control(w, '続きの言葉の学習を消す', 'Button')
     if b is None: say('NEXT button not found')
     else:
-        press_c(b, 2); answer('消す')
-    say('NEXT', n, 'deleted', rows() is None)
+        press_c(b, 1.5); answer('消す')
+    say('NEXT', n, 'deleted', rows() is None, 'after', int(time.time() - t0))
+    a.front(); a.set()
+    while time.time() - t0 < 33: time.sleep(0.5)
+    one(); time.sleep(2)
+    say('NEXT', n, 'one commit later', J(rows()), 'after', int(time.time() - t0))
     close(w)
-    time.sleep(20)
-    commit('asitaha'); commit('yasumidesu')
-    say('NEXT', n, 'used again', J(rows()))
-    time.sleep(35)
-    commit('asitaha'); commit('yasumidesu')
-    say('NEXT', n, 'later', J(rows()))
-    # start the next try from an empty state
-    (PROFILE / 'continuation_learned.tsv').unlink(missing_ok=True)
-    lib.ipc(cp.Input(type=cp.Input.SHUTDOWN)); time.sleep(3); (PROFILE / 'continuation_learned.tsv').unlink(missing_ok=True)
-    subprocess.Popen([lib.BROKER, '--mode=prelaunch_processes']); time.sleep(10)
+    time.sleep(62); a.front(); a.set(); one(); time.sleep(2)
+    say('NEXT', n, 'after 60s more', J(rows()))
 say('DONE settings')

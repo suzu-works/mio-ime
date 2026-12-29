@@ -6,7 +6,7 @@ APP = sys.argv[2]
 lib.start()
 serve()
 other = lib.other_app()
-place(other.h, 1220, 60, 600, 400)
+place(other.hw, 1220, 60, 600, 400)
 P = Page(APP)
 
 

@@ -2,8 +2,8 @@
 clicks, and what the text service sent (frida)."""
 import http.server, json, os, pathlib, subprocess, sys, threading, time, ctypes
 from ctypes import wintypes
-HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / 'round6'))
+R7 = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(R7.parent / 'round6'))
 from lib import *  # noqa
 import lib
 from winput import _send
@@ -34,7 +34,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/cmd': self.send(json.dumps(CMD).encode(), 'application/json')
-        else: self.send((HERE / 'page.html').read_bytes(), 'text/html; charset=utf-8')
+        else: self.send((R7 / 'page.html').read_bytes(), 'text/html; charset=utf-8')
 
     def do_POST(self):
         STATE.update(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
