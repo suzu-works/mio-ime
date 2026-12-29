@@ -1307,6 +1307,21 @@ HRESULT TipEditSessionImpl::OnCompositionTerminated(
     }
   }
 
+  // Trial: Chromium drops the text when a click on the address bar ends the
+  // composition, because nothing was written while it ended. Write it again.
+  if (composition != nullptr && private_context != nullptr &&
+      private_context->last_output().has_preedit()) {
+    wil::com_ptr_nothrow<ITfRange> range;
+    if (SUCCEEDED(composition->GetRange(&range)) && range) {
+      std::wstring text;
+      TipRangeUtil::GetText(range.get(), write_cookie, &text);
+      if (!text.empty()) {
+        range->SetText(write_cookie, 0, text.data(),
+                       static_cast<LONG>(text.size()));
+      }
+    }
+  }
+
   // Clear the display attributes first.
   // TODO(https://github.com/google/mozc/discussions/1388): Revisit here.
   if (composition) {
