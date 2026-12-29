@@ -2788,3 +2788,8 @@ the lines with the mouse and says what is wrong.
   and the automatic corrections that were taken back) and 数字の書き方. The
   window deletes the file and sends Reload, so that the server looks at once;
   a file that is gone is never written again from memory.
+- Reported: in Chrome, text that was selected showed up as a candidate after a
+  click elsewhere. Reproduced on Windows with 1.2.58 (select, Space, click):
+  the click ends the composition, the TIP sends SUBMIT, and the server answered
+  with next words, which stayed at the old place. SUBMIT now commits without
+  next words. Without Space or 変換 it did not happen in about 4,900 tries.

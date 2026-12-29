@@ -7284,7 +7284,7 @@ bool Session::CommitDeferredZenzLivePresentationForSubmit(
 
   if (visible_key.empty() || visible_value.empty()) {
     return CommitInternal(
-        command, context_->GetRequest().zero_query_suggestion());
+        command, SuggestsNextWordAfterCommit(command->input()));
   }
 
   // Model this as the same visible-pending state used by delayed live
@@ -10811,6 +10811,17 @@ bool Session::CommitInternal(commands::Command* command,
   return true;
 }
 
+// SUBMIT comes when the application ends the composition (a click elsewhere),
+// not from a key: the caret has left, and a list of next words would stay at
+// the old place.
+bool Session::SuggestsNextWordAfterCommit(const commands::Input& input) const {
+  if (input.type() == commands::Input::SEND_COMMAND &&
+      input.command().type() == commands::SessionCommand::SUBMIT) {
+    return false;
+  }
+  return context_->GetRequest().zero_query_suggestion();
+}
+
 bool Session::Commit(commands::Command* command) {
   // sakiyomi: only what is really committed becomes topic words (nested
   // inside SendKey / SendCommand the outer gate decides).
@@ -10835,7 +10846,7 @@ bool Session::Commit(commands::Command* command) {
   }
 
   return CommitInternal(command,
-                        context_->GetRequest().zero_query_suggestion());
+                        SuggestsNextWordAfterCommit(command->input()));
 }
 
 bool Session::CommitNotTriggeringZeroQuerySuggest(commands::Command* command) {
@@ -11204,7 +11215,7 @@ void Session::CommitStringDirectly(absl::string_view key,
 
   // Get suggestion if zero_query_suggestion is set.
   // zero_query_suggestion is usually set where the client is a mobile.
-  if (context_->GetRequest().zero_query_suggestion()) {
+  if (SuggestsNextWordAfterCommit(command->input())) {
     // Run with you: the converter history is empty after a direct commit and
     // the client's preceding text was read before this key, so tell the
     // suggestion what was just committed.

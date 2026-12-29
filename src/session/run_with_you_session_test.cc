@@ -171,6 +171,23 @@ TEST_F(RunWithYouSessionTest, CandidatesAfterConvertedCommit) {
       << Dump(command.output());
 }
 
+// A click elsewhere ends the composition: no list of next words is left at the
+// old place. The same commit by a key has one (above).
+TEST_F(RunWithYouSessionTest, NoCandidatesAfterTheApplicationEndsComposition) {
+  commands::Command command;
+  Type("sakka-", &command);
+  command.Clear();
+  ASSERT_TRUE(session_->ConvertToFullKatakana(&command));
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+  command.mutable_input()->mutable_command()->set_type(
+      commands::SessionCommand::SUBMIT);
+  ASSERT_TRUE(session_->SendCommand(&command));
+  EXPECT_EQ(command.output().result().value(), "サッカー");
+  EXPECT_FALSE(command.output().has_candidate_window())
+      << Dump(command.output());
+}
+
 // Commit of the visible text while live conversion is still waiting (the
 // direct-commit path used by live conversion): the converter history is
 // empty, so only the just-committed text and the topic can help.

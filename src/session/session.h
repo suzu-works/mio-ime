@@ -722,6 +722,7 @@ class Session {
   void CommitRawTextDirectly(commands::Command* command);
   void CommitStringDirectly(absl::string_view key, absl::string_view preedit,
                             commands::Command* command);
+  bool SuggestsNextWordAfterCommit(const commands::Input& input) const;
   bool CommitInternal(commands::Command* command,
                       bool trigger_zero_query_suggest);
 
