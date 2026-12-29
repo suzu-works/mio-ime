@@ -13,49 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "new", "suite": "risk", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "risk", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "risk", "rep": "electron", "args": "electron"}
-          - {"ver": "new", "suite": "record9", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "perf", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "record9", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "perf", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "danger", "rep": "chrome-typing", "args": "chrome typing 2"}
-          - {"ver": "new", "suite": "mix", "rep": "chrome-typing", "args": "chrome typing"}
-          - {"ver": "new", "suite": "danger", "rep": "chrome-conv", "args": "chrome conv 2"}
-          - {"ver": "new", "suite": "mix", "rep": "chrome-conv", "args": "chrome conv"}
-          - {"ver": "new", "suite": "danger", "rep": "chrome-live", "args": "chrome live 2"}
-          - {"ver": "new", "suite": "mix", "rep": "chrome-live", "args": "chrome live"}
-          - {"ver": "new", "suite": "leave", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "danger", "rep": "edge-typing", "args": "edge typing 2"}
-          - {"ver": "new", "suite": "mix", "rep": "edge-typing", "args": "edge typing"}
-          - {"ver": "new", "suite": "danger", "rep": "edge-conv", "args": "edge conv 2"}
-          - {"ver": "new", "suite": "mix", "rep": "edge-conv", "args": "edge conv"}
-          - {"ver": "new", "suite": "danger", "rep": "edge-live", "args": "edge live 2"}
-          - {"ver": "new", "suite": "mix", "rep": "edge-live", "args": "edge live"}
-          - {"ver": "new", "suite": "leave", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "danger", "rep": "electron-typing", "args": "electron typing 2"}
-          - {"ver": "new", "suite": "mix", "rep": "electron-typing", "args": "electron typing"}
-          - {"ver": "new", "suite": "danger", "rep": "electron-conv", "args": "electron conv 2"}
-          - {"ver": "new", "suite": "mix", "rep": "electron-conv", "args": "electron conv"}
-          - {"ver": "new", "suite": "danger", "rep": "electron-live", "args": "electron live 2"}
-          - {"ver": "new", "suite": "mix", "rep": "electron-live", "args": "electron live"}
-          - {"ver": "new", "suite": "leave", "rep": "electron", "args": "electron"}
-          - {"ver": "new", "suite": "address", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "address", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "gray", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "notepad8", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "notepad", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "new", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "chrome", "rep": "t", "args": "chrome t drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "new", "suite": "chrome", "rep": "c", "args": "chrome c drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "new", "suite": "chrome", "rep": "i", "args": "chrome i drag kana other,margin henkan,space idle none,henkan,space,eisu,a,kyou,tab,enter"}
-          - {"ver": "old", "suite": "upgrade", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "risk", "rep": "chrome", "args": "chrome"}
-          - {"ver": "old", "suite": "risk", "rep": "edge", "args": "edge"}
-          - {"ver": "old", "suite": "risk", "rep": "electron", "args": "electron"}
+          - {"ver": "old", "suite": "risk", "rep": "edge", "args": "edge scrollbar,toolbar 5"}
+          - {"ver": "old", "suite": "risk", "rep": "chrome", "args": "chrome scrollbar,toolbar 5"}
+          - {"ver": "new", "suite": "risk", "rep": "edge", "args": "edge scrollbar,toolbar 5"}
+          - {"ver": "new", "suite": "risk", "rep": "chrome", "args": "chrome scrollbar,toolbar 5"}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:

@@ -4,6 +4,8 @@ that very text, on the browser's own parts and on the candidate window.
 from r9 import *  # noqa
 import shutil
 APP = sys.argv[2]
+ONLY = sys.argv[3].split(',') if len(sys.argv) > 3 else None
+REP = int(sys.argv[4]) if len(sys.argv) > 4 else 2
 start(); serve()
 say('CRASHES before', crashes())
 
@@ -77,7 +79,7 @@ def one(P, name, f, sid):
         press(P.vx + 130, P.vy - 67); time.sleep(1.5)
     after = val(f); left = left_windows(); s = submits(m)
     alive = P.proc.poll() is None
-    if name in ('own_right', 'toolbar'): key(0x1B, 0.3); key(0x1B, 0.3)
+    if name in ('own_right', 'toolbar'): key(0x1B, 0.3); key(0x1B, 0.3); press(*P.margin()); time.sleep(0.5)
     got = end_and_type(P, f, click=name not in ('own_click', 'scrollbar'))
     if name == 'own_click': want = [PRE + was[:2] + d + was[2:] for d in DOG]
     else: want = [PRE + was + d for d in DOG]
@@ -102,7 +104,7 @@ NAMES = ['own_click', 'own_double', 'own_drag', 'own_right', 'scrollbar', 'pick'
 if APP != 'electron': NAMES += ['toolbar', 'tabclick', 'omnibox']
 P = None; k = 0
 for MODE in ('typing', 'conv', 'live'):
-    for name in NAMES:
+    for name in (ONLY or NAMES):
         if name == 'suggest' and MODE != 'typing': continue
         if P: P.close(); time.sleep(1)
         k += 1
@@ -110,7 +112,7 @@ for MODE in ('typing', 'conv', 'live'):
         P = Page(APP)
         set_live(MODE == 'live')
         if name == 'tabclick': combo('ctrl', 't'); time.sleep(2); combo('ctrl', 'tab'); time.sleep(1.5)
-        for n_ in (1, 2):
+        for n_ in range(1, REP + 1):
             for f in ('i', 'c', 't'):
                 sid = f'{APP}/{f}/{MODE}/{name}#{n_}'
                 try: one(P, name, f, sid)
