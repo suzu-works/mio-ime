@@ -51,7 +51,7 @@ for mode in ('typing', 'conv'):
                     was = val(f)[len(pre):]
                     press(*P.address()); time.sleep(1.5); after = val(f)
                     if n == 1 and f == 'i' and not pre: shot(f'address-msime-{APP}-{mode}', (0, 0, 1200, 300))
-                    press(*P.end_of(f)); time.sleep(1.2); back = val(f)
+                    press(*P.margin()); time.sleep(0.6); press(*P.end_of(f)); time.sleep(1.2); back = val(f)
                     typ('inu'); time.sleep(1.0); key(0x0D, 0.9); got = val(f)
                     say('R', sid, J(dict(was=was, after=after, back=back, got=got, lost=was not in got, double=got.count(was) > 1)))
                 except Exception as e:

@@ -34,6 +34,7 @@ for n in (1, 2, 3):
                 else: press(*at_char(P, f, 1))
                 time.sleep(1.2); left = vals()
                 if action == 'alttab': combo('alt', 'tab'); time.sleep(1.2)
+                if action == 'address': press(*P.margin()); time.sleep(0.6)
                 press(*P.end_of(f)); time.sleep(1.0); back = val(f)
                 typ('inu'); time.sleep(1.0); key(0x0D, 0.9)
                 say('R', sid, J(dict(during=during, left=left, back=back, final=vals())))

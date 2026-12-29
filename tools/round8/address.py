@@ -20,7 +20,7 @@ for mode in ('typing', 'conv', 'live'):
                     was = val(f)[len(pre):]; m = len(CALLS)
                     press(*P.address()); time.sleep(1.5); after = val(f); left = len(cands())
                     if n == 1 and f == 'i' and not pre: shot(f'address-{VER}-{APP}-{mode}', (0, 0, 1200, 300))
-                    press(*P.end_of(f)); time.sleep(1.2); back = val(f)
+                    press(*P.margin()); time.sleep(0.6); closed = val(f); press(*P.end_of(f)); time.sleep(1.2); back = val(f)
                     typ('inu'); time.sleep(1.0); key(0x0D, 0.9); got = val(f)
                     say('R', sid, J(dict(was=was, after=after, back=back, got=got, windows=left, submit_all=submits(m),
                                          kept=got.count(was), lost=was not in got, double=got.count(was) > 1,

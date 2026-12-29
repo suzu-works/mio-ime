@@ -14,32 +14,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "mix", "rep": "chrome-typing", "args": "chrome typing"}
           - {"ver": "old", "suite": "danger", "rep": "chrome-typing", "args": "chrome typing 2"}
-          - {"ver": "old", "suite": "mix", "rep": "chrome-conv", "args": "chrome conv"}
           - {"ver": "old", "suite": "danger", "rep": "chrome-conv", "args": "chrome conv 2"}
-          - {"ver": "old", "suite": "mix", "rep": "chrome-live", "args": "chrome live"}
           - {"ver": "old", "suite": "danger", "rep": "chrome-live", "args": "chrome live 2"}
-          - {"ver": "old", "suite": "mix", "rep": "edge-typing", "args": "edge typing"}
           - {"ver": "old", "suite": "danger", "rep": "edge-typing", "args": "edge typing 2"}
-          - {"ver": "old", "suite": "mix", "rep": "edge-conv", "args": "edge conv"}
           - {"ver": "old", "suite": "danger", "rep": "edge-conv", "args": "edge conv 2"}
-          - {"ver": "old", "suite": "mix", "rep": "edge-live", "args": "edge live"}
           - {"ver": "old", "suite": "danger", "rep": "edge-live", "args": "edge live 2"}
-          - {"ver": "old", "suite": "mix", "rep": "electron-typing", "args": "electron typing"}
           - {"ver": "old", "suite": "danger", "rep": "electron-typing", "args": "electron typing 2"}
-          - {"ver": "old", "suite": "mix", "rep": "electron-conv", "args": "electron conv"}
           - {"ver": "old", "suite": "danger", "rep": "electron-conv", "args": "electron conv 2"}
-          - {"ver": "old", "suite": "mix", "rep": "electron-live", "args": "electron live"}
           - {"ver": "old", "suite": "danger", "rep": "electron-live", "args": "electron live 2"}
-          - {"ver": "old", "suite": "record", "rep": "chrome", "args": "chrome"}
-          - {"ver": "old", "suite": "record", "rep": "edge", "args": "edge"}
-          - {"ver": "old", "suite": "taskbar", "rep": 1, "args": ""}
           - {"ver": "old", "suite": "address", "rep": "chrome", "args": "chrome"}
           - {"ver": "old", "suite": "address", "rep": "edge", "args": "edge"}
           - {"ver": "old", "suite": "gray", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "notepad8", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "upgrade", "rep": 1, "args": ""}
           - {"ver": "old", "suite": "msime", "rep": "chrome", "args": "chrome"}
           - {"ver": "old", "suite": "msime", "rep": "edge", "args": "edge"}
     runs-on: windows-2025

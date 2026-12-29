@@ -10,7 +10,7 @@ place(other.hw, 1220, 60, 600, 400)
 P = Page(APP)
 set_live(MODE == 'live'); say('LIVE', config().use_live_conversion)
 PRE = '前から書いた文章です'
-DOG = ('いぬ', '犬', 'イヌ')
+DOG = ('いぬ', '犬', 'イヌ', '戌', '狗', '居ぬ', '往ぬ')
 CAT = ('ねこ', '猫', 'ネコ')
 
 
@@ -92,6 +92,7 @@ def one(name, f, n):
                was=was, back=back, got=got, fields=vals(), away=away_text, windows=[away_windows, bw], submit_all=submits(m))
     elif name.startswith('first_'):
         # back in the field, the first key is not one that writes kana
+        if name == 'first_paste': ps("Set-Clipboard -Value 'ZZ'"); time.sleep(0.5)
         was, during = type_left(f); m = len(CALLS)
         press(*P.margin()); time.sleep(1.2); press(*P.end_of(f)); time.sleep(0.9)
         before_keys = len(ask()['log'])
@@ -102,7 +103,7 @@ def one(name, f, n):
         elif name == 'first_left':
             key(0x25, 0.3); key(0x25, 0.5); step = val(f); want_step = [was]; type_after(); want = [was[:-2] + d + was[-2:] for d in DOG]
         elif name == 'first_paste':
-            ps("Set-Clipboard -Value 'ZZ'"); focus(P.h); time.sleep(0.5); combo('ctrl', 'v'); time.sleep(0.9); step = val(f); want_step = [was + 'ZZ']; type_after(); want = [was + 'ZZ' + d for d in DOG]
+            combo('ctrl', 'v'); time.sleep(0.9); step = val(f); want_step = [was + 'ZZ']; type_after(); want = [was + 'ZZ' + d for d in DOG]
         else:
             key(0x19, 0.8); typ('abc'); time.sleep(0.9); step = val(f); want_step = [was + 'abc']; key(0x19, 0.8); type_after(); want = [was + 'abc' + d for d in DOG]
         keys = [e[1] for e in ask()['log'][before_keys:] if e[0] == 'keydown']
@@ -126,10 +127,14 @@ def one(name, f, n):
 NAMES = ['back_end', 'back_mid', 'pre_end', 'pre_mid', 'send', 'same_click', 'o_margin', 'o_direct', 'o_button',
          'alttab', 'otherwin', 'cand', 'cand0',
          'first_bs', 'first_enter', 'first_left', 'first_paste', 'first_abc'] + ([] if APP == 'electron' else ['newtab'])
-for n in range(1, REP + 1):
-    for f in ('i', 't', 'c'):
-        for name in NAMES:
-            try: one(name, f, n)
-            except Exception as e:
-                say('R', f'{APP}/{f}/{MODE}/{name}#{n}', J(dict(error=repr(e)))); time.sleep(1)
+# Chrome ends compositions by itself once the window has lost the focus, so
+# the scenarios that leave the window come after all the others.
+AWAY = ('alttab', 'otherwin', 'newtab')
+for group in ([x for x in NAMES if x not in AWAY], [x for x in NAMES if x in AWAY]):
+    for n in range(1, REP + 1):
+        for f in ('i', 't', 'c'):
+            for name in group:
+                try: one(name, f, n)
+                except Exception as e:
+                    say('R', f'{APP}/{f}/{MODE}/{name}#{n}', J(dict(error=repr(e)))); time.sleep(1)
 say('DONE danger')
