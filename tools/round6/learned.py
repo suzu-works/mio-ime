@@ -7,6 +7,17 @@ from pywinauto import Desktop
 start()
 a = lib.notepad()
 b = lib.other_app()
+lib.hook(a.pid); lib.hook(b.pid)
+
+
+def shown():
+    """The preedit the application was last told to show (a composition is not
+    in what WM_GETTEXT returns)."""
+    for d, n, x in reversed(CALLS):
+        if d == 'out' and ('"pre"' in n or '"result"' in n):
+            o = json.loads(n)
+            return o.get('pre', '')
+    return ''
 NAMES3 = [('アプリごとの選び方', ['app_conversion_memory.tsv']),
           ('打ち間違いの直し方', ['typo_learned.tsv', 'typo_fix_rejected.tsv']),
           ('数字の書き方', ['number_style_learned.tsv'])]
@@ -29,12 +40,12 @@ def show(tag):
 
 def pick(app, keys, word, tag, force=False):
     """Types, presses Space until `word` is shown, Enter."""
-    app.front(); esc(); app.set(); letters(keys); time.sleep(1.3)
-    seen = [app.text()]
+    app.front(); esc(); app.set(); CALLS.clear(); letters(keys); time.sleep(1.3)
+    seen = [shown()]
     for n in range(14):
-        if app.text() == word and (n or not force): break
-        tap('space'); time.sleep(0.7); seen.append(app.text())
-    ok = app.text() == word
+        if shown() == word and (n or not force): break
+        tap('space'); time.sleep(0.7); seen.append(shown())
+    ok = shown() == word
     tap('enter'); time.sleep(0.8)
     say('PICK', tag, keys, word, 'ok' if ok else 'NOT FOUND', J(seen[-6:]) if not ok else len(seen) - 1)
     esc(); app.set(); time.sleep(0.3)
@@ -43,16 +54,16 @@ def pick(app, keys, word, tag, force=False):
 
 def look(app, keys, tag, spaces=2):
     """What is shown while typing and after each Space; nothing is committed."""
-    app.front(); esc(); app.set(); letters(keys); time.sleep(1.4)
-    seen = [app.text()]
-    for _ in range(spaces): tap('space'); time.sleep(0.9); seen.append(app.text())
+    app.front(); esc(); app.set(); CALLS.clear(); letters(keys); time.sleep(1.4)
+    seen = [shown()]
+    for _ in range(spaces): tap('space'); time.sleep(0.9); seen.append(shown())
     esc(); app.set(); time.sleep(0.3)
     say('LOOK', tag, keys, J(seen))
     return seen
 
 
 def fix_look(tag):
-    a.front(); esc(); a.set(); letters('arigatougosaimasu'); time.sleep(1.5); t = a.text(); esc(); a.set()
+    a.front(); esc(); a.set(); CALLS.clear(); letters('arigatougosaimasu'); time.sleep(1.5); t = shown(); esc(); a.set()
     say('LOOK', tag, 'arigatougosaimasu', J(t))
     return t
 
@@ -64,7 +75,7 @@ def teach():
     for i in range(3): pick(b, '3', '3', 'B', True)
     # the automatic correction taken back
     fix_look('fix-before-reject')
-    a.front(); letters('arigatougosaimasu'); time.sleep(1.5); seen = [a.text()]; tap('back'); time.sleep(1.0); seen.append(a.text()); esc(); a.set()
+    a.front(); a.set(); CALLS.clear(); letters('arigatougosaimasu'); time.sleep(1.5); seen = [shown()]; tap('back'); time.sleep(1.0); seen.append(shown()); esc(); a.set()
     say('REJECT arigatou', J(seen))
     # a slip typed, taken back, then the word
     a.front()
@@ -166,6 +177,8 @@ def forget(w, name, answer):
 
 
 if VER == 'old':
+    teach(); show('taught'); looks('taught')
+    say('FILES all', J(files()))
     w = settings()
     for name, _ in NAMES3: say('BUTTON', name, 'present' if control(w, f'{name}を消す', 'Button') else 'absent')
     card_picture(w); close(w)
