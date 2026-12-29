@@ -13,7 +13,7 @@ def compose(P, f, word='asitanoyotei'):
     press(*P.end_of(f)); time.sleep(0.6)
     CALLS.clear(); typ(word); time.sleep(1.3)
     if MODE == 'conv': key(0x20, 0.9)
-    return val(f)[len(PRE):]
+    return shown() or val(f)[len(PRE):]
 
 
 def end_and_type(P, f, click=True):
@@ -82,7 +82,7 @@ def one(P, name, f, sid):
     if name == 'own_click': want = [PRE + was[:2] + d + was[2:] for d in DOG]
     else: want = [PRE + was + d for d in DOG]
     ok = after == PRE + was and got in want
-    if name in ('own_right', 'toolbar'): ok = ok and bool(extra['menu'])
+    if name in ('own_right', 'toolbar') and APP != 'electron': ok = ok and bool(extra['menu'])   # electron has none
     if name == 'scrollbar': ok = ok and extra['scrolled'] > 0
     if name == 'tabclick': ok = ok and extra['hidden']
     say('R', sid, J(dict(ok=ok, was=was, after=after, got=got, submit=s, left=left, alive=alive, **extra)))
