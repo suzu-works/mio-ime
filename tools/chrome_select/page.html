@@ -42,4 +42,6 @@ async function poll(){
   setTimeout(poll,30);
 }
 reset(); poll();
+// a heavy page: the renderer answers late, as it does on large sites
+if(location.search==='?busy') setInterval(()=>{const end=performance.now()+600; while(performance.now()<end){}},750);
 </script>

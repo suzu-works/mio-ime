@@ -12,6 +12,9 @@ from winput import _send
 W = pathlib.Path(sys.argv[1]).resolve()
 APP = sys.argv[2]
 TARGETS, METHODS, MODES, CLICKS = [a.split(',') for a in sys.argv[3:7]]
+# what is done between the selection and the click; 'busy' makes the page slow
+PRES = sys.argv[7].split(',') if len(sys.argv) > 7 else ['none']
+LOAD = sys.argv[8] if len(sys.argv) > 8 else 'idle'
 sys.path.insert(0, str(W / 'pb'))
 from protocol import commands_pb2 as cp
 LOW = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow'
@@ -67,6 +70,7 @@ for (const name of ['GetOverlappedResult', 'GetOverlappedResultEx']) {
 }
 """
 CALLS = []
+NOW = {'mode': 'HIRAGANA'}
 
 
 def describe(kind, data):
@@ -86,6 +90,7 @@ def describe(kind, data):
             return ('in', t, '')
         o = cp.Output(); o.ParseFromString(data)
         parts = {}
+        if o.HasField('mode'): NOW['mode'] = parts['mode'] = cp.CompositionMode.Name(o.mode)
         if o.HasField('preedit'): parts['pre'] = ''.join(s.value for s in o.preedit.segment)
         if o.HasField('candidate_window'): parts['cands'] = [c.value for c in o.candidate_window.candidate][:9]
         if o.HasField('result'): parts['result'] = o.result.value
@@ -155,12 +160,13 @@ def act(a):
     time.sleep(1.0)
 
 
-def set_mode(h, mode):
-    ime = imm32.ImmGetDefaultIMEWnd(h)
-    user32.SendMessageW(ime, 0x0283, 6, 1)                      # open
-    user32.SendMessageW(ime, 0x0283, 2, 0x19 if mode == 'kana' else 0x10)
-    time.sleep(0.15)
-    return user32.SendMessageW(ime, 0x0283, 5, 0), user32.SendMessageW(ime, 0x0283, 1, 0)
+def set_mode(mode):
+    # the focus is in a text field and nothing is selected
+    want = 'HIRAGANA' if mode == 'kana' else 'HALF_ASCII'
+    for _ in range(4):
+        if NOW['mode'] == want: return True
+        key(0x1C); time.sleep(0.35)
+    return NOW['mode'] == want
 
 
 def press(x, y):
@@ -190,7 +196,9 @@ def record(sid, word, marks, info, box):
     for e in info['events']:
         if e[0] in ('compositionupdate', 'compositionend', 'beforeinput') and word in (e[1] or ''): hits.append('page ' + ' '.join(e))
     hits += info.get('grown', [])
-    say('TRY', sid, 'REPRO' if hits else 'no', 'sel', json.dumps(info['selected'], ensure_ascii=False), 'cands', len(info['cand']))
+    rev = [f'{n} {x}' for d, n, x in after_click if 'CONVERT_REVERSE' in n]
+    say('TRY', sid, 'REPRO' if hits else 'no', 'sel', json.dumps(info['selected'], ensure_ascii=False), 'cands', len(info['cand']),
+        'reverse-after-click', json.dumps(rev, ensure_ascii=False))
     calls = [f'{d} {n} {x}'.strip() for d, n, x in CALLS[marks[0]:] if not n.startswith('TEST_SEND') and n != 'NO_OPERATION']
     first = sid.endswith('#2')
     if hits or first or 'CONVERT_REVERSE' in ' '.join(calls):
@@ -209,7 +217,7 @@ def browser():
     before = {x[0] for x in windows()}
     subprocess.Popen([exe, '--user-data-dir=' + str(W / 'profile'), '--no-first-run', '--no-default-browser-check',
                       '--disable-search-engine-choice-screen', '--disable-features=Translate,msEdgeSidebarV2',
-                      'http://127.0.0.1:8765/'])
+                      'http://127.0.0.1:8765/' + ('?busy' if LOAD == 'busy' else '')])
     h = find(lambda w: w[2] == 'Chrome_WidgetWin_1' and w[0] not in before and 'select' in w[1], 60)[0]
     time.sleep(6); place(h, 0, 0, 1200, 850); focus(h); time.sleep(1)
     view = []
@@ -241,6 +249,9 @@ def browser():
         if c == 'same': return at(r[0] + 420, r[1] + 18)
         if c == 'other': return at(R['o'][0] + 300, R['o'][1] + 18)
         if c == 'margin': return MARGIN
+        if c in ('onsel', 'near', 'right'):
+            x0, x1, y = span(t)
+            return ((x0 + x1) // 2 if c != 'near' else x1 + 6), y
         return BAR
 
     def omnibox():
@@ -256,46 +267,68 @@ def browser():
         for _ in range(2): key(0x1B); time.sleep(0.03)
         press(*MARGIN); time.sleep(0.1)
         for _ in range(2): key(0x1B); time.sleep(0.03)
-        ask('reset'); time.sleep(0.45)          # over the double-click time
-        return set_mode(h, mode)
+        ask('reset'); time.sleep(0.1)
+        ok = True
+        if NOW['mode'] != ('HIRAGANA' if mode == 'kana' else 'HALF_ASCII'):
+            press(*target_of_click('i', 'other')); time.sleep(0.4); ok = set_mode(mode)
+            press(*MARGIN); time.sleep(0.1); ask('reset')
+        time.sleep(0.45)                        # over the double-click time
+        return ok
 
     # a check that the two modes really are what they say
     for mode in ('kana', 'A'):
         got = reset(mode); press(*target_of_click('i', 'other')); time.sleep(0.5); CALLS.clear()
         tap('a'); time.sleep(0.8); s = ask()
-        say('MODE', mode, got, 'typed a ->', repr(s['values']['o']), 'calls', CALLS[:6])
+        say('MODE', mode, got, NOW['mode'], 'typed a ->', repr(s['values']['o']), 'calls', CALLS[:6])
         shot('mode-' + mode, (0, 0, 1200, 850))
+
+    def one(t, method, mode, pre, c, a, n, delay):
+        sid = f'{APP}/{t}/{method}/{mode}/{pre}-{LOAD}/{c}/{a}#{n}'
+        try:
+            if not reset(mode): say('TRY', sid, 'ERROR mode', NOW['mode']); return
+            m0 = len(CALLS)
+            x0, x1, y = span(t)
+            if pre == 'composing':          # something typed and not committed
+                press(*target_of_click(t, 'other')); time.sleep(0.4)
+                for ch in 'asita': tap(ch, 0.01); time.sleep(0.04)
+                time.sleep(0.5)
+            select(method, x0, x1, y); time.sleep(0.5)
+            s = ask(); selected = s['isel'] if t == 'i' else s['tsel'] if t == 't' else s['page']
+            if n == 2 and c == CLICKS[0] and a == ACTIONS[0]: shot('sel-' + f'{t}-{method}-{mode}-{pre}-{LOAD}', (0, 0, 1200, 850))
+            if pre in ('henkan', 'space'):  # the selection converted again, then left
+                key(0x1C if pre == 'henkan' else 0x20); time.sleep(1.0)
+                s = ask()
+            before = s['values']
+            m1 = len(CALLS)
+            xy = target_of_click(t, c)
+            if c == 'right':
+                move_abs(*xy); time.sleep(0.05); mouse(0x0008); time.sleep(0.04); mouse(0x0010); time.sleep(0.7)
+                press(*MARGIN)
+            else:
+                press(*xy)
+            time.sleep(delay)
+            m2 = len(CALLS)
+            act(a)
+            s = ask()
+            grown = [f'field {k}: {v}' for k, v in s['values'].items() if v.count(WORDS[t]) > before[k].count(WORDS[t])]
+            info = dict(selected=selected, cand=cand_windows(), events=s['log'], grown=grown,
+                        after=dict(active=s['active'], page=s['page'], values={k: v for k, v in s['values'].items() if k != 'p'}))
+            if c == 'bar':
+                info['after']['bar'] = omnibox()
+                if WORDS[t] in str(info['after']['bar']): grown.append('address bar: ' + info['after']['bar'])
+            record(sid, WORDS[t], (m0, m1, m2), info, (0, 0, 1200, 850))
+        except Exception as e:
+            say('TRY', sid, 'ERROR', repr(e))
+            focus(h); time.sleep(1)
 
     for t in TARGETS:
         for method in METHODS:
             for mode in MODES:
-                for c in CLICKS:
-                    for a in ACTIONS:
-                        for n, delay in enumerate(DELAYS, 1):
-                            sid = f'{APP}/{t}/{method}/{mode}/{c}/{a}#{n}'
-                            try:
-                                reset(mode)
-                                m0 = len(CALLS)
-                                x0, x1, y = span(t)
-                                select(method, x0, x1, y); time.sleep(0.5)
-                                s = ask(); selected = s['isel'] if t == 'i' else s['tsel'] if t == 't' else s['page']
-                                if n == 2 and c == CLICKS[0] and a == ACTIONS[0]: shot('sel-' + f'{t}-{method}-{mode}', (0, 0, 1200, 850))
-                                before = s['values']
-                                m1 = len(CALLS)
-                                press(*target_of_click(t, c)); time.sleep(delay)
-                                m2 = len(CALLS)
-                                act(a)
-                                s = ask()
-                                grown = [f'field {k}: {v}' for k, v in s['values'].items() if v.count(WORDS[t]) > before[k].count(WORDS[t])]
-                                info = dict(selected=selected, cand=cand_windows(), events=s['log'], grown=grown,
-                                            after=dict(active=s['active'], page=s['page'], values={k: v for k, v in s['values'].items() if k != 'p'}))
-                                if c == 'bar':
-                                    info['after']['bar'] = omnibox()
-                                    if WORDS[t] in str(info['after']['bar']): grown.append('address bar: ' + info['after']['bar'])
-                                record(sid, WORDS[t], (m0, m1, m2), info, (0, 0, 1200, 850))
-                            except Exception as e:
-                                say('TRY', sid, 'ERROR', repr(e))
-                                focus(h); time.sleep(1)
+                for pre in PRES:
+                    for c in CLICKS:
+                        for a in ACTIONS:
+                            for n, delay in enumerate(DELAYS, 1):
+                                one(t, method, mode, pre, c, a, n, delay)
 
 
 # ---- Notepad ----
