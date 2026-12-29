@@ -14,7 +14,7 @@ def state():
 
 def probe():
     """What a letter typed now becomes."""
-    a.set(); tap('a'); time.sleep(0.7); t = a.text(); esc(); a.set(); time.sleep(0.2)
+    a.set(); tap('a'); time.sleep(0.7); tap('enter'); time.sleep(0.5); t = a.text(); esc(); a.set(); time.sleep(0.2)
     return t
 
 

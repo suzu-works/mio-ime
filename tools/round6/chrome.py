@@ -354,11 +354,18 @@ def browser():
 
     def typing(t, c, n):
         sid = f'{APP}/{t}/typing/{c}#{n}'
+        press(*target_of_click(t, 'same')); time.sleep(0.5); key(0x1B); time.sleep(0.1); key(0x1B); time.sleep(0.2)
         reset('kana'); press(*target_of_click(t, 'same')); time.sleep(0.6)
         before = value(t); m = len(CALLS)
         for ch in 'asitanoyotei': tap(ch, 0.01); time.sleep(0.05)
         time.sleep(1.2); typed = value(t)
         press(*target_of_click(t, c)); time.sleep(1.2)
+        st = ask()
+        say('TYPING-DETAIL', sid, 'active', st['active'], 'events', json.dumps(st['log'][-10:], ensure_ascii=False))
+        left = len(cand_windows())
+        if left: shot('typing-left-' + f'{t}-{c}-{n}', (0, 0, 1200, 850))
+        time.sleep(2.0)
+        say('TYPING-LATER', sid, 'window left', len(cand_windows()), 'value', json.dumps(value(t), ensure_ascii=False))
         say('TYPING', sid, 'window left', len(cand_windows()), 'while typing', json.dumps(typed.replace(before, '', 1) if before else typed, ensure_ascii=False),
             'after click', json.dumps(value(t), ensure_ascii=False), 'before', json.dumps(before, ensure_ascii=False))
         if n == 1: shot('typing-' + f'{t}-{c}', (0, 0, 1200, 850))
