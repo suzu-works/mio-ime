@@ -131,11 +131,16 @@ def settings():
     return w
 
 
+def scroll_down(w):
+    r = w.rectangle(); mouse_move((r.left + r.right) // 2 + 100, (r.top + r.bottom) // 2); time.sleep(0.3)
+    for _ in range(40): wheel(1); time.sleep(0.05)
+    time.sleep(1.5)
+
+
 def card_picture(w):
     """The card with the buttons that delete."""
     r = w.rectangle(); say('window', (r.left, r.top, r.right, r.bottom))
-    # the focus on the last row brings the whole card into view
-    control(w, '貼って覚えさせた言い回しを消す', 'Button').set_focus(); time.sleep(2)
+    scroll_down(w)
     buttons = []
     for c in w.descendants(control_type='Button'):
         t = c.window_text()
@@ -159,7 +164,7 @@ def forget(w, name, answer):
     if btn is None: say('BUTTON', name, 'NOT FOUND'); return False
     try: btn.iface_scroll_item.ScrollIntoView(); time.sleep(0.8)
     except Exception as e: say('scroll', e)
-    btn.set_focus(); time.sleep(1.5); q = btn.rectangle(); r = w.rectangle()
+    scroll_down(w); q = btn.rectangle(); r = w.rectangle()
     if q.bottom > min(r.bottom, screen_size()[1]) - 60: say('BUTTON', name, 'NOT ON SCREEN', (q.top, q.bottom)); shot('offscreen', full=True); return False
     press(btn, 2)
     box_button = None
