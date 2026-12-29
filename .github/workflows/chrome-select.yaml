@@ -1,0 +1,40 @@
+name: Chrome select (Windows)
+# Selects words with the mouse, clicks elsewhere and presses keys with the
+# released mio. Records only; nothing is built or published.
+on:
+  push:
+    branches: [wip/chrome-select]
+permissions:
+  contents: read
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {app: chrome, targets: "i,p", methods: "drag", modes: "kana,A", clicks: "other"}
+          - {app: notepad, targets: "n", methods: "drag", modes: "kana", clicks: "same"}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            tools/chrome_select
+            src/protocol
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pillow protobuf grpcio-tools pywinauto frida==17.*
+      - name: Get the released installer
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p w/pb
+          curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
+          sha256sum w/x.msi
+          cd src && python -m grpc_tools.protoc -I. --python_out=../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
+      - name: Select, click, type
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/chrome_select/sel.py w ${{ matrix.app }} ${{ matrix.targets }} ${{ matrix.methods }} ${{ matrix.modes }} ${{ matrix.clicks }}

@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>select</title>
+<style>
+body{margin:0;font:20px "MS Gothic";height:640px;position:relative}
+.f{position:absolute;left:40px;width:600px;font:20px "MS Gothic";line-height:30px;margin:0;box-sizing:border-box}
+#p{top:30px;height:30px}
+#i{top:100px;height:36px;padding:2px 4px;border:1px solid #888}
+#t{top:170px;height:100px;padding:2px 4px;border:1px solid #888;resize:none}
+#c{top:310px;height:80px;padding:2px 4px;border:1px solid #888}
+#o{top:430px;height:36px;padding:2px 4px;border:1px solid #888}
+</style>
+<div class="f" id="p">これは<span id="wp">蜃気楼</span>です。</div>
+<input class="f" id="i" autocomplete="off" spellcheck="false">
+<textarea class="f" id="t" spellcheck="false"></textarea>
+<div class="f" id="c" contenteditable="true" spellcheck="false"></div>
+<input class="f" id="o" autocomplete="off" spellcheck="false">
+<script>
+const $=id=>document.getElementById(id), log=[];
+function reset(n){
+  getSelection().removeAllRanges();
+  if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+  $('i').value='これは万華鏡です。'; $('t').value='これは風見鶏です。'; $('o').value='';
+  $('c').innerHTML='これは<span id="wc">灯台守</span>です。';
+  for(const e of [$('i'),$('t')])e.setSelectionRange(0,0);
+  getSelection().removeAllRanges(); document.activeElement.blur(); log.length=0;
+}
+for(const k of ['compositionstart','compositionupdate','compositionend','beforeinput','keydown','mousedown','focusin'])
+  document.addEventListener(k,e=>log.push([k,e.data??e.key??'',e.inputType??'',(e.target&&e.target.id)||'']),true);
+function state(){
+  const a=document.activeElement, r=x=>{const b=x.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]};
+  return {active:(a&&a.id)||a.tagName, page:String(getSelection()),
+    isel:$('i').value.substring($('i').selectionStart,$('i').selectionEnd),
+    tsel:$('t').value.substring($('t').selectionStart,$('t').selectionEnd),
+    values:{i:$('i').value,t:$('t').value,c:$('c').innerText,o:$('o').value,p:$('p').innerText},
+    rects:{p:r($('p')),wp:r($('wp')),i:r($('i')),t:r($('t')),c:r($('c')),wc:r($('wc')),o:r($('o'))}, log};
+}
+let seq=0;
+async function poll(){
+  try{
+    const c=await (await fetch('/cmd')).json();
+    if(c.seq!==seq){seq=c.seq; if(c.do==='reset')reset(); await fetch('/state',{method:'POST',body:JSON.stringify({seq,state:state()})});}
+  }catch(e){}
+  setTimeout(poll,30);
+}
+reset(); poll();
+</script>
