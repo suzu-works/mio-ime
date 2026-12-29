@@ -20,7 +20,8 @@ from protocol import commands_pb2 as cp
 LOW = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow'
 MS_TIP = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
 WORDS = {'p': '蜃気楼', 'i': '万華鏡', 't': '風見鶏', 'c': '灯台守', 'n': '万華鏡'}
-ACTIONS = ['none', 'henkan', 'space', 'eisu', 'a', 'kyou']
+ACTIONS = sys.argv[9].split(',') if len(sys.argv) > 9 else ['none', 'henkan', 'space', 'eisu', 'a', 'kyou']
+LOOK = len(sys.argv) > 9          # print every try, and picture the screen
 DELAYS = [0.03, 0.15, 0.8]        # between the click and the key, one per try
 
 
@@ -152,7 +153,9 @@ def key(vk):
 
 def act(a):
     if a == 'none': time.sleep(2); return
-    if a == 'henkan': key(0x1C)
+    if a == 'tab': key(0x09)
+    elif a == 'enter': key(0x0D)
+    elif a == 'henkan': key(0x1C)
     elif a == 'space': key(0x20)
     elif a == 'eisu': key(0xF0)
     else:
@@ -201,9 +204,11 @@ def record(sid, word, marks, info, box):
         'reverse-after-click', json.dumps(rev, ensure_ascii=False))
     calls = [f'{d} {n} {x}'.strip() for d, n, x in CALLS[marks[0]:] if not n.startswith('TEST_SEND') and n != 'NO_OPERATION']
     first = sid.endswith('#2')
-    if hits or first or 'CONVERT_REVERSE' in ' '.join(calls):
+    if LOOK and SHOTS < 30 and sid.endswith('#1'):
+        SHOTS += 1; shot('look-' + sid.replace('/', '_').replace('#', '_'), box)
+    if LOOK or hits or first or 'CONVERT_REVERSE' in ' '.join(calls):
         say('DETAIL', sid, json.dumps(dict(hits=hits, events=info['events'][-14:], calls=calls[-16:], after=info['after']), ensure_ascii=False))
-    if hits and SHOTS < 30:
+    if hits and not LOOK and SHOTS < 30:
         SHOTS += 1; shot('repro-' + sid.replace('/', '_').replace('#', '_'), box)
 
 
@@ -356,16 +361,17 @@ def notepad():
 
     for method in METHODS:
         for mode in MODES:
-            for c in ('same', 'blank'):
-                for a in ACTIONS:
+            for pre, c, a in [(p, c, a) for p in PRES for c in ('same', 'blank') for a in ACTIONS]:
                     for n, delay in enumerate(DELAYS, 1):
-                        sid = f'notepad/n/{method}/{mode}/{c}/{a}#{n}'
+                        sid = f'notepad/n/{method}/{mode}/{pre}-{LOAD}/{c}/{a}#{n}'
                         for _ in range(3): key(0x1B); time.sleep(0.03)
                         user32.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p('これは万華鏡です。\r\n')); time.sleep(0.45)
                         set_mode(mode); m0 = len(CALLS)
                         x0, y = position(3); x1, _ = position(6)
                         select(method, x0 + 1, x1 - 1, y + 8); time.sleep(0.5)
-                        sel = selected(); before = text(); m1 = len(CALLS)
+                        sel = selected()
+                        if pre in ('henkan', 'space'): key(0x1C if pre == 'henkan' else 0x20); time.sleep(1.0)
+                        before = text(); m1 = len(CALLS)
                         press(*((r.left + 500, y + 8) if c == 'same' else (r.left + 300, r.top + 200))); time.sleep(delay)
                         m2 = len(CALLS); act(a)
                         now = text()

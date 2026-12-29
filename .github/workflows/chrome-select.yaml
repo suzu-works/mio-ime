@@ -12,11 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {app: chrome, targets: "i,p", methods: "drag", modes: "kana", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
-          - {app: chrome, targets: "i,p", methods: "drag", modes: "A", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t,c", methods: "drag", modes: "kana", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t,c", methods: "drag", modes: "A", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
-          - {app: notepad, targets: "n", methods: "drag,dbl", modes: "kana,A", clicks: "same", pre: "none", load: "idle"}
+          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space", load: "idle", actions: "none,tab,enter,a"}
+          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
+          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space", load: "idle", actions: "none,tab,enter,a"}
+          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
+          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space", load: "idle", actions: "none,tab,enter,a"}
+          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
+          - {app: edge, targets: "t", methods: "drag", modes: "kana", clicks: "other", pre: "space", load: "idle", actions: "none,tab,enter,a"}
+          - {app: notepad, targets: "n", methods: "drag", modes: "kana", clicks: "same", pre: "space", load: "idle", actions: "none,tab,enter,a"}
+          - {app: notepad, targets: "n", methods: "drag", modes: "kana", clicks: "same", pre: "henkan", load: "idle", actions: "none,tab,enter,a"}
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
@@ -43,4 +47,4 @@ jobs:
       - name: Select, click, type
         env:
           PYTHONUTF8: '1'
-        run: python -u tools/chrome_select/sel.py w ${{ matrix.app }} ${{ matrix.targets }} ${{ matrix.methods }} ${{ matrix.modes }} ${{ matrix.clicks }} ${{ matrix.pre }} ${{ matrix.load }}
+        run: python -u tools/chrome_select/sel.py w ${{ matrix.app }} ${{ matrix.targets }} ${{ matrix.methods }} ${{ matrix.modes }} ${{ matrix.clicks }} ${{ matrix.pre }} ${{ matrix.load }} ${{ matrix.actions }}
