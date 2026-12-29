@@ -25,6 +25,7 @@ function reset(){clears=null;
   if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
   for(const k of ['i','t','o','pw','s'])$(k).value=''; $('c').innerHTML=''; if(fi()){fi().value=''; fi().blur();} log.length=0;
 }
+document.addEventListener('keydown',e=>log.push(['keydown',e.key,(e.target&&e.target.id)||'']),true);
 for(const k of ['compositionstart','compositionend','focusin','focusout'])
   document.addEventListener(k,e=>log.push([k,e.data??'',(e.target&&e.target.id)||'']),true);
 function state(){
