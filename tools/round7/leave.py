@@ -41,7 +41,7 @@ def trial(f, mode, action, n):
         elif action == 'otherwin': press(1600, 300)
         time.sleep(1.2)
         s = ask(); left = len(cands())
-        r = dict(was=was, during=before[f], after=nonempty(s['values']), active=s['active'], windows=left,
+        r = dict(was=was, during=before[f], after=nonempty(s['values']), active=s['active'], windows=left, outs=[c[4:160] for c in calls(m) if c.startswith('out ')][-2:],
                  sent=[c for c in calls(m) if c.startswith('in ')][:6])
         if left and n == 1: shot(f'left-{VER}-{APP}-{f}-{mode}-{action}', (0, 0, 1200, 900))
         if action in ('alttab', 'otherwin'):

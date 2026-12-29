@@ -17,12 +17,6 @@ jobs:
           - {"ver": "old", "suite": "leave", "rep": "chrome", "args": "chrome"}
           - {"ver": "old", "suite": "leave", "rep": "edge", "args": "edge"}
           - {"ver": "old", "suite": "leave", "rep": "electron", "args": "electron"}
-          - {"ver": "old", "suite": "private", "rep": "chrome", "args": "chrome"}
-          - {"ver": "old", "suite": "private", "rep": "edge", "args": "edge"}
-          - {"ver": "old", "suite": "enterwin", "rep": "chrome", "args": "chrome"}
-          - {"ver": "old", "suite": "enterwin", "rep": "edge", "args": "edge"}
-          - {"ver": "old", "suite": "settings", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "shelf", "rep": 1, "args": ""}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:

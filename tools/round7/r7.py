@@ -13,7 +13,7 @@ _describe = lib.describe
 
 def describe(kind, data):
     d = _describe(kind, data)
-    if kind == 'in':
+    if kind == 'in' and d and d[1] != 'unparsed':
         m = cp.Input(); m.ParseFromString(data)
         if m.type in (cp.Input.SEND_KEY, cp.Input.SEND_COMMAND):
             d = (d[0], d[1], d[2] + (' private' if m.context.is_private_input else '') + (' ctx' if m.HasField('context') else ' noctx'))
@@ -109,7 +109,7 @@ class Page:
         if f == 'fr': return self.at(r[0] + 450, r[1] + 26)
         return self.at(r[2] - 20, r[3] - 10)
 
-    def margin(self): return self.at(900, 250)
+    def margin(self): return self.at(900, 680)
     def address(self): return (self.vx + 420, self.vy - 22)
 
     def close(self):
