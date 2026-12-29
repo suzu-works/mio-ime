@@ -14,22 +14,57 @@ def key(ch):
     _send(vk); time.sleep(0.012); _send(vk, True)
     if sh: time.sleep(0.02); _send(0x10, True)
     time.sleep(GAP)
+# The field is a textarea in Edge: there the AI is given the text before the cursor
+# (the old Notepad field does not give it), and the page can be read while composing.
+import http.server, threading
+PAGE = b"""<!doctype html><meta charset=utf-8><title>box</title><style>textarea{width:95%;height:300px;font-size:22px}</style>
+<textarea autofocus spellcheck=false></textarea><script>
+const t=document.querySelector('textarea');let id=0;
+async function go(){try{const r=await (await fetch('/s',{method:'POST',body:JSON.stringify({id,v:t.value,f:document.activeElement==t&&document.hasFocus()})})).json();
+if(r.id!=id){t.value=r.ctx;t.focus();t.setSelectionRange(t.value.length,t.value.length);id=r.id}}catch(e){}setTimeout(go,40)}go()</script>"""
+WANT = dict(id=0, ctx=''); SEEN = {}; TICK = [0]
+class Web(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def out(self, b, t):
+        self.send_response(200); self.send_header('Content-Type', t); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self): self.out(PAGE, 'text/html; charset=utf-8')
+    def do_POST(self):
+        SEEN.update(json.loads(self.rfile.read(int(self.headers['Content-Length'])))); TICK[0] += 1
+        self.out(json.dumps(WANT).encode(), 'application/json')
+def value():
+    n = TICK[0]; end = time.time() + 3
+    while TICK[0] < n + 2 and time.time() < end: time.sleep(0.01)
+    if TICK[0] < n + 2: say('page does not answer')
+    return SEEN.get('v', '')
 def put(s):
-    user32.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p(s)); n = len(s)
-    user32.SendMessageW(edit, 0x00B1, n, n); time.sleep(0.25)
+    WANT['ctx'] = s; WANT['id'] += 1; end = time.time() + 5
+    while (SEEN.get('id') != WANT['id'] or SEEN.get('v') != s) and time.time() < end: time.sleep(0.02)
+    if SEEN.get('v') != s or not SEEN.get('f'): say('FIELD not ready', dict(SEEN)); focus(EH); click(300, 220); time.sleep(0.5)
+    time.sleep(0.15)
+def open_field():
+    global EH
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Web); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    exe = [x for x in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(x)][0]
+    subprocess.Popen([exe, '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeSidebarV2', '--user-data-dir=' + str(W / 'aj-edge'), '--app=http://127.0.0.1:%d/' % srv.server_port])
+    EH = find(lambda w: w[2] == 'Chrome_WidgetWin_1' and 'box' in w[1], 40)[0]; time.sleep(4)
+    place(EH, 60, 60, 900, 420); focus(EH); time.sleep(1); click(300, 220); time.sleep(1)
+    user32.PostMessageW(EH, 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1)); time.sleep(1)
+    put('')
+    for ch in 'tesuto': key(ch)
+    time.sleep(1); say('field works', value()); shot('field'); leave()
 how = os.environ['AJ']; i0, n0 = map(int, os.environ['SHARD'].split('/'))
 items = json.loads((W / 'aj.json').read_text('utf-8'))
 T = {}
 def one(x):
     base = x['context_text'] if how == 'ctx' else ''
     for attempt in range(3):
-        put(base); start = len(text())
+        put(base); start = len(value())
         for ch in ''.join(SYM.get(c, c) for c in romaji(x['input'])): key(ch)
-        time.sleep(0.9); live = text()[start:]
-        t = time.perf_counter(); tap('space'); time.sleep(0.35); got = text()[start:]
-        time.sleep(1.2); late = text()[start:]
+        time.sleep(0.9); live = value()[start:]
+        t = time.perf_counter(); tap('space'); time.sleep(0.35); got = value()[start:]
+        time.sleep(1.2); late = value()[start:]
         # what was typed, read back: a key the machine lost is typed again
-        tap('esc'); time.sleep(0.15); tap('f6'); time.sleep(0.25); typed = text()[start:]
+        tap('esc'); time.sleep(0.15); tap('f6'); time.sleep(0.25); typed = value()[start:]
         leave(); time.sleep(0.1)
         same = nfkc(hira(typed)) == nfkc(hira(x['input']))
         if same: break
@@ -45,13 +80,14 @@ def article():
         for i, (keys, want) in enumerate(ART, 1):
             put('')
             for ch in keys: key(ch)
-            time.sleep(1.5); live = text(); tap('space'); time.sleep(0.35); got = text(); time.sleep(1.2); late = text()
+            time.sleep(1.5); live = value(); tap('space'); time.sleep(0.35); got = value(); time.sleep(1.2); late = value()
             say('ART', n, i, 'live', live, 'space', got, 'late', late, 'ok', [nfkc(v).lower() in {nfkc(w).lower() for w in want} for v in (live, got, late)]); leave()
     h = edge('vert'); p = W / 'box.html'
     p.write_text('<meta charset=utf-8><title>box v</title><style>textarea{writing-mode:vertical-rl;width:800px;height:640px;font-size:26px}</style><textarea autofocus></textarea>', 'utf-8')
     place(h, 60, 20, 900, 740); focus(h); time.sleep(0.5); tap_code(0x74); time.sleep(3); click(400, 400); time.sleep(1)
     for ch in 'kijinokousei': key(ch)
     time.sleep(1.5); shot('vert-live'); tap('space'); time.sleep(0.8); tap('space'); time.sleep(1.2); shot('vert-list'); leave()
+open_field()
 if how == 'art': article(); items = []
 for k, x in enumerate(items):
     if k % n0 != i0 or (how == 'noctx' and not x['context_text']): continue
