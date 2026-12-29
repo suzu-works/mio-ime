@@ -1,5 +1,5 @@
 name: Chrome select (Windows)
-# Sixth round: the released mio (old) and the next build (new), typed and
+# Seventh round: the released mio (old) and the next build (new), typed and
 # clicked on a test machine. Records only; nothing is built or published.
 on:
   push:
@@ -14,7 +14,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "new", "suite": "learned", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "leave", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "leave", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "leave", "rep": "electron", "args": "electron"}
+          - {"ver": "old", "suite": "private", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "private", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "notepad", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "settings", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "shelf", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "sync", "rep": 1, "args": ""}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
@@ -23,6 +31,7 @@ jobs:
           sparse-checkout: |
             tools/chrome_select
             tools/round6
+            tools/round7
       - uses: actions/checkout@v6
         with:
           ref: 8f8ae8700b432f831fc3412520afee8062aaf864
@@ -42,10 +51,16 @@ jobs:
           if [ "${{ matrix.ver }}" = old ]; then
             curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
           else
-            gh run download 52431516838 --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
+            gh run download 52449096732 --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
             mv w/n/*.msi w/x.msi
           fi
           cp w/x.msi w/new.msi
+          if [ "${{ matrix.suite }}" = upgrade ]; then
+            curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
+          fi
+          if [ "${{ matrix.suite }}" = leave ] && [ "${{ matrix.args }}" = electron ]; then
+            mkdir -p w/el && cp tools/round7/el/* w/el/ && (cd w/el && npm install --no-audit --no-fund electron@38)
+          fi
           sha256sum w/x.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
       - name: Type
@@ -60,4 +75,6 @@ jobs:
             amode) python -u tools/round6/amode/real.py w new-quick ;;
             modes|clipboard|learned|probe) python -u tools/round6/${{ matrix.suite }}.py w ;;
             chrome|flow) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
+            leave|private) python -u tools/round7/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
+            notepad|settings|shelf|sync|upgrade) python -u tools/round7/${{ matrix.suite }}.py w ;;
           esac
