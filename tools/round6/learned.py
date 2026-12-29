@@ -222,4 +222,14 @@ pick(b, 'kisha', '汽車', 'B after flush')
 show('used-again')
 say('FILES all', J(files()))
 say('mio processes', ps(f"Get-Process | ? {{ $_.Path -like '{lib.DIR}*' }} | % {{ $_.Name + ' ' + $_.Id + ' ' + $_.StartTime.ToString('T') }}"))
+# the usual choice of an application, seen by itself: one row put in the file
+# for a word not typed in this run, so that no other memory can explain it
+look(a, 'kikann', 'seed-before', 1)
+rows = (PROFILE / 'app_conversion_memory.tsv').read_text('utf-8') if (PROFILE / 'app_conversion_memory.tsv').exists() else ''
+(PROFILE / 'app_conversion_memory.tsv').write_text(rows + f'notepad.exe\tきかん\t帰還\t4\t{int(time.time())}\n', 'utf-8', newline='\n')
+time.sleep(62)
+look(a, 'kikann', 'seed-loaded A', 1); look(b, 'kikann', 'seed-loaded B', 1)
+w = settings(); card_picture(w)
+before = files(); forget(w, NAMES3[0][0], '消す'); say('SEED files left', [f for f in NAMES3[0][1] if f in files()]); close(w)
+look(a, 'kikann', 'seed-forgotten A', 1)
 say('DONE learned')

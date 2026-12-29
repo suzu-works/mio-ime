@@ -14,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "learned", "rep": 1, "args": ""}
           - {"ver": "new", "suite": "learned", "rep": 1, "args": ""}
     runs-on: windows-2025
     timeout-minutes: 55
