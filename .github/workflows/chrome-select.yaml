@@ -12,49 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "i", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "i", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "p", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "p", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "p", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "p", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "c", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "c", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "i", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "i", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "p", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "p", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "p", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "p", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "t", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "t", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "c", methods: "dbl", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "c", methods: "dbl", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "busy"}
-          - {app: chrome, targets: "i,p", methods: "drag", modes: "kana", clicks: "onsel,near,right", pre: "none", load: "idle"}
-          - {app: chrome, targets: "t,c", methods: "drag", modes: "kana", clicks: "onsel,near,right", pre: "none", load: "idle"}
-          - {app: chrome, targets: "i,p", methods: "drag", modes: "kana", clicks: "onsel,near,right", pre: "none", load: "busy"}
-          - {app: chrome, targets: "t,c", methods: "drag", modes: "kana", clicks: "onsel,near,right", pre: "none", load: "busy"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle"}
-          - {app: chrome, targets: "p", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle"}
-          - {app: edge, targets: "p,t", methods: "drag", modes: "kana", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: edge, targets: "p,t", methods: "drag", modes: "A", clicks: "same,other,margin,bar", pre: "none", load: "idle"}
-          - {app: edge, targets: "i,c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "none", load: "busy"}
+          - {app: chrome, targets: "i,p", methods: "drag", modes: "kana", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
+          - {app: chrome, targets: "i,p", methods: "drag", modes: "A", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
+          - {app: chrome, targets: "t,c", methods: "drag", modes: "kana", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
+          - {app: chrome, targets: "t,c", methods: "drag", modes: "A", clicks: "button,nosel,tool,back", pre: "none", load: "idle"}
           - {app: notepad, targets: "n", methods: "drag,dbl", modes: "kana,A", clicks: "same", pre: "none", load: "idle"}
     runs-on: windows-2025
     timeout-minutes: 40

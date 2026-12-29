@@ -7,12 +7,20 @@ body{margin:0;font:20px "MS Gothic";height:640px;position:relative}
 #t{top:170px;height:100px;padding:2px 4px;border:1px solid #888;resize:none}
 #c{top:310px;height:80px;padding:2px 4px;border:1px solid #888}
 #o{top:430px;height:36px;padding:2px 4px;border:1px solid #888}
+#button{top:480px;height:36px;width:200px}
+#nosel{top:524px;height:36px;width:200px;user-select:none;background:#eee}
+#tool{top:568px;height:36px;width:200px}
+#back{top:612px;height:36px;width:200px}
 </style>
 <div class="f" id="p">これは<span id="wp">蜃気楼</span>です。</div>
 <input class="f" id="i" autocomplete="off" spellcheck="false">
 <textarea class="f" id="t" spellcheck="false"></textarea>
 <div class="f" id="c" contenteditable="true" spellcheck="false"></div>
 <input class="f" id="o" autocomplete="off" spellcheck="false">
+<button class="f" id="button">ボタン</button>
+<div class="f" id="nosel">選べない場所</div>
+<button class="f" id="tool">書式ボタン</button>
+<button class="f" id="back">戻すボタン</button>
 <script>
 const $=id=>document.getElementById(id), log=[];
 function reset(n){
@@ -31,7 +39,7 @@ function state(){
     isel:$('i').value.substring($('i').selectionStart,$('i').selectionEnd),
     tsel:$('t').value.substring($('t').selectionStart,$('t').selectionEnd),
     values:{i:$('i').value,t:$('t').value,c:$('c').innerText,o:$('o').value,p:$('p').innerText},
-    rects:{p:r($('p')),wp:r($('wp')),i:r($('i')),t:r($('t')),c:r($('c')),wc:r($('wc')),o:r($('o'))}, log};
+    rects:{p:r($('p')),wp:r($('wp')),i:r($('i')),t:r($('t')),c:r($('c')),wc:r($('wc')),o:r($('o')),button:r($('button')),nosel:r($('nosel')),tool:r($('tool')),back:r($('back'))}, log};
 }
 let seq=0;
 async function poll(){
@@ -41,6 +49,12 @@ async function poll(){
   }catch(e){}
   setTimeout(poll,30);
 }
+// a toolbar button that keeps the focus and the selection where they were, and
+// a button after which the page puts the focus back into the field
+let last=null;
+document.addEventListener('focusin',e=>{if(e.target.tagName!=='BUTTON')last=e.target});
+$('tool').addEventListener('mousedown',e=>e.preventDefault());
+$('back').addEventListener('click',()=>{if(last)last.focus()});
 reset(); poll();
 // a heavy page: the renderer answers late, as it does on large sites
 if(location.search==='?busy') setInterval(()=>{const end=performance.now()+600; while(performance.now()<end){}},750);

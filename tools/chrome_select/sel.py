@@ -249,6 +249,7 @@ def browser():
         if c == 'same': return at(r[0] + 420, r[1] + 18)
         if c == 'other': return at(R['o'][0] + 300, R['o'][1] + 18)
         if c == 'margin': return MARGIN
+        if c in ('button', 'nosel', 'tool', 'back'): return at(R[c][0] + 100, R[c][1] + 18)
         if c in ('onsel', 'near', 'right'):
             x0, x1, y = span(t)
             return ((x0 + x1) // 2 if c != 'near' else x1 + 6), y
@@ -268,6 +269,7 @@ def browser():
         press(*MARGIN); time.sleep(0.1)
         for _ in range(2): key(0x1B); time.sleep(0.03)
         ask('reset'); time.sleep(0.1)
+        NOW.setdefault('mode', 'HIRAGANA')
         ok = True
         if NOW['mode'] != ('HIRAGANA' if mode == 'kana' else 'HALF_ASCII'):
             press(*target_of_click('i', 'other')); time.sleep(0.4); ok = set_mode(mode)
@@ -360,7 +362,7 @@ def notepad():
                         sid = f'notepad/n/{method}/{mode}/{c}/{a}#{n}'
                         for _ in range(3): key(0x1B); time.sleep(0.03)
                         user32.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p('これは万華鏡です。\r\n')); time.sleep(0.45)
-                        set_mode(edit, mode); m0 = len(CALLS)
+                        set_mode(mode); m0 = len(CALLS)
                         x0, y = position(3); x1, _ = position(6)
                         select(method, x0 + 1, x1 - 1, y + 8); time.sleep(0.5)
                         sel = selected(); before = text(); m1 = len(CALLS)
