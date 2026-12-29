@@ -18,6 +18,16 @@ def front_title():
     return next((w[1] for w in windows() if w[0] == h), '')
 
 
+def omnibox():
+    from pywinauto import Desktop
+    try:
+        w = Desktop(backend='uia').window(handle=P.h)
+        for e in w.descendants(control_type='Edit'):
+            if 'ddress' in e.window_text() or 'アドレス' in e.window_text(): return e.get_value()
+    except Exception as ex:
+        return 'unread ' + str(ex)[:40]
+
+
 def trial(f, mode, action, n):
     sid = f'{APP}/{f}/{mode}/{action}#{n}'
     try:
@@ -44,6 +54,9 @@ def trial(f, mode, action, n):
         r = dict(was=was, during=before[f], after=nonempty(s['values']), active=s['active'], windows=left, outs=[c[4:160] for c in calls(m) if c.startswith('out ')][-2:],
                  sent=[c for c in calls(m) if c.startswith('in ')][:6])
         if left and n == 1: shot(f'left-{VER}-{APP}-{f}-{mode}-{action}', (0, 0, 1200, 900))
+        if action == 'address':
+            r['omnibox'] = omnibox()
+            if f == 'i': shot(f'address-{VER}-{APP}-{mode}', (0, 0, 1200, 300))
         if action in ('alttab', 'otherwin'):
             r['other_app'] = other.text(); r['away_front'] = front_title()
             if action == 'alttab': combo('alt', 'tab')
