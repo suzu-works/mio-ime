@@ -13,10 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "risk", "rep": "edge", "args": "edge scrollbar,toolbar 5"}
-          - {"ver": "old", "suite": "risk", "rep": "chrome", "args": "chrome scrollbar,toolbar 5"}
-          - {"ver": "new", "suite": "risk", "rep": "edge", "args": "edge scrollbar,toolbar 5"}
-          - {"ver": "new", "suite": "risk", "rep": "chrome", "args": "chrome scrollbar,toolbar 5"}
+          - {"ver": "old", "suite": "click", "rep": "chrome", "args": "chrome"}
+          - {"ver": "old", "suite": "click", "rep": "edge", "args": "edge"}
+          - {"ver": "new", "suite": "click", "rep": "chrome", "args": "chrome"}
+          - {"ver": "new", "suite": "click", "rep": "edge", "args": "edge"}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
@@ -70,6 +70,6 @@ jobs:
             chrome) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
             leave) python -u tools/round7/leave.py w ${{ matrix.args }} ;;
             notepad|upgrade) python -u tools/round7/${{ matrix.suite }}.py w ;;
-            risk|record9|perf) python -u tools/round9/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
+            risk|record9|perf|click) python -u tools/round9/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
             *) python -u tools/round8/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
           esac
