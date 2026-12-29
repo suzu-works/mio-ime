@@ -277,6 +277,7 @@ def main():
             tap('enter'); time.sleep(0.4); say('enter', text()); leave()
         listing_small()
     elif MODE == 'cold': cold(d, broker)
+    elif MODE == 'aj': exec(compile((HERE / 'aj.py').read_text('utf-8'), 'aj.py', 'exec'), globals())
     elif MODE == 'ms': quick()
     elif MODE == 'next': next_word()
     elif MODE == 'fix': fix_check()
