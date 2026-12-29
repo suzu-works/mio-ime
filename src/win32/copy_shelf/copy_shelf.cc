@@ -3406,6 +3406,24 @@ void CopyShelf::OnWatch() {
   const HWND update = ::FindWindowW(
       nullptr, sakiyomi_process_names::kUpdateWindowTitle);
   if (update != nullptr && ::IsWindowVisible(update)) return;
+  // A taskbar that hides itself comes out over the place of the button: the
+  // button goes under it.
+  if (!open_ && !moving_ && handle_ != nullptr && ::IsWindowVisible(handle_)) {
+    for (const wchar_t* name : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+      for (HWND bar = ::FindWindowExW(nullptr, nullptr, name, nullptr);
+           bar != nullptr;
+           bar = ::FindWindowExW(nullptr, bar, name, nullptr)) {
+        RECT bar_rect = {};
+        RECT both = {};
+        if (::IsWindowVisible(bar) && ::GetWindowRect(bar, &bar_rect) &&
+            ::IntersectRect(&both, &bar_rect, &handle_rect_)) {
+          ::SetWindowPos(handle_, bar, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_NOOWNERZORDER);
+        }
+      }
+    }
+  }
   const auto reassert = [this](HWND w, const RECT& r) {
     if (w == nullptr || !::IsWindowVisible(w)) return;
     const POINT center = {(r.left + r.right) / 2, (r.top + r.bottom) / 2};

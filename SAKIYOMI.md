@@ -2824,3 +2824,7 @@ the lines with the mouse and says what is wrong.
   topic of the text do not depend on it. The code stays (mobile, evaluation).
 - 月末まとめ: when the clock goes back to a finished month, that month goes on
   from what it had instead of being written over.
+- Chromium refuses every edit session once the focus is on something that takes
+  no text (TSFTextStore::RequestLock), so the text left in a field is then
+  committed on the server alone (CommitLeftTextWithoutDocument) and the old
+  composition is ended before anything new is written.

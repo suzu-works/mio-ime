@@ -68,6 +68,8 @@ class TipPrivateContext::InternalState {
   COLORREF pending_roman_text_color_ = RGB(0, 0, 0);
   COLORREF pending_roman_background_color_ = RGB(0, 0, 0);
   VirtualKey last_down_key_;
+  bool is_leaving_ = false;
+  bool has_stale_composition_ = false;
   bool has_pending_mode_indicator_key_ = false;
   KeyInformation pending_mode_indicator_key_ = 0;
   bool pending_mode_indicator_shown_on_test_key_ = false;
@@ -145,6 +147,20 @@ const VirtualKey& TipPrivateContext::last_down_key() const {
 
 VirtualKey* TipPrivateContext::mutable_last_down_key() {
   return &state_->last_down_key_;
+}
+
+bool TipPrivateContext::is_leaving() const { return state_->is_leaving_; }
+
+void TipPrivateContext::set_is_leaving(bool is_leaving) {
+  state_->is_leaving_ = is_leaving;
+}
+
+bool TipPrivateContext::has_stale_composition() const {
+  return state_->has_stale_composition_;
+}
+
+void TipPrivateContext::set_has_stale_composition(bool has_stale_composition) {
+  state_->has_stale_composition_ = has_stale_composition;
 }
 
 void TipPrivateContext::SetPendingModeIndicatorKey(KeyInformation key) {

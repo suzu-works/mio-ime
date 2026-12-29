@@ -86,6 +86,11 @@ class TipEditSession {
   static void OnLeaveDocument(TipTextService* text_service,
                               ITfDocumentMgr* document_manager);
 
+  // Called when the focus comes to |document_manager|: nothing of a text that
+  // was left there before may go into what is typed now.
+  static void OnEnterDocument(TipTextService* text_service,
+                              ITfDocumentMgr* document_manager);
+
   // Begins an async edit session to handle on-mode-changed event.
   static bool OnModeChangedAsync(TipTextService* text_service);
   // Begins an async edit session to handle on-open-close-changed event.

@@ -836,7 +836,10 @@ class TipTextServiceImpl
   STDMETHODIMP OnSetFocus(ITfDocumentMgr* focused,
                           ITfDocumentMgr* previous) override {
     GetThreadContext()->IncrementFocusRevision();
-    if (previous != focused) TipEditSession::OnLeaveDocument(this, previous);
+    if (previous != focused) {
+      TipEditSession::OnLeaveDocument(this, previous);
+      TipEditSession::OnEnterDocument(this, focused);
+    }
     OnDocumentMgrChanged(focused);
     return S_OK;
   }
