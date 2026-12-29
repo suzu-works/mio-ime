@@ -21,10 +21,8 @@ jobs:
           - {"ver": "old", "suite": "private", "rep": "edge", "args": "edge"}
           - {"ver": "old", "suite": "enterwin", "rep": "chrome", "args": "chrome"}
           - {"ver": "old", "suite": "enterwin", "rep": "edge", "args": "edge"}
-          - {"ver": "old", "suite": "notepad", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "settings", "rep": 1, "args": ""}
           - {"ver": "old", "suite": "shelf", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "sync", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "recapclock", "rep": 1, "args": ""}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:

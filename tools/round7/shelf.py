@@ -46,9 +46,40 @@ for keys in ('c', 'x'):
         say('EDIT', f'ctrl+{keys}#{n}', J(dict(box=in_box, copied=copied, box_after=box2, cards=got, oldest_kept=want[-1] in got, same=got == want)))
         S.away()
 
-# Shift+click, and まとめて貼る with Shift still down
+# Shift+click, and まとめて貼る with Shift still down. A window that notes the
+# modifiers that are down when its text box gets V.
+FORM = r"""
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object Windows.Forms.Form; $f.Text = 'r7keys'; $f.StartPosition = 'Manual'
+$f.Location = New-Object Drawing.Point(100, 420); $f.Size = New-Object Drawing.Size(800, 300)
+$t = New-Object Windows.Forms.TextBox; $t.Multiline = $true; $t.Dock = 'Fill'
+$t.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'V') { $f.Text = 'r7keys V+' + $e.Modifiers } })
+$f.Controls.Add($t)
+[Windows.Forms.Application]::Run($f)
+"""
+(W / 'keys.ps1').write_text(FORM, 'utf-8')
+subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(W / 'keys.ps1')])
+kw = find(lambda w: w[1].startswith('r7keys'), 40)[0]
+time.sleep(2)
+kids = []
+
+
+def cb(c, _):
+    n = ctypes.create_unicode_buffer(128); user32.GetClassNameW(c, n, 128)
+    if '.EDIT.' in n.value.upper(): kids.append(c)
+    return True
+
+
+user32.EnumChildWindows(kw, EnumWindowsProc(cb), 0)
+keys_app = lib.App(kw, kids[0], lib.pid_of(kw))
+
+
+def title():
+    b = ctypes.create_unicode_buffer(200); user32.GetWindowTextW(kw, b, 200); return b.value
+
+
 for n, shift in enumerate((True, True, True, False, False, False), 1):
-    fill(); a.front(); a.set('')
+    fill(); keys_app.front(); keys_app.set(''); user32.SetWindowTextW(kw, 'r7keys')
     S.away(); S.open_shelf()
     _send(S.CTRL); S.click_at(S.point(0, 6, 'check')); _send(S.CTRL, True); time.sleep(0.8)
     _send(S.SHIFT); S.click_at(S.point(2, 6, 'check', bar=True)); time.sleep(0.8)
@@ -56,8 +87,9 @@ for n, shift in enumerate((True, True, True, False, False, False), 1):
     l, t, r, b = S.rect()
     if n == 1: S.shot_shelf('selected')
     S.click_at((l + 8 + 70, b - 8 - 44 + 6 + 20)); time.sleep(1.5)
+    seen = title()
     if shift: _send(S.SHIFT, True)
-    say('PASTE', 'shift' if shift else 'noshift', n, J(a.text()), J(user32.GetWindowTextLengthW(a.edit)))
+    say('PASTE', 'shift' if shift else 'noshift', n, J(seen), J(keys_app.text()))
     key(0x1B); S.away()
     if S.panel(): key(0x1B)
 

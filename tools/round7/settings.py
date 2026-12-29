@@ -126,6 +126,8 @@ for n in (1, 2):
     press_c(b, 2); answer('初期値に戻す')
     if n == 1: shot(f'reset-{VER}', full=True)
     close(w, '保存して閉じる'); time.sleep(5)
+    say('RESET', n, 'saved', 'history file', (PROFILE / 'typing_history.dat').exists())
+    commit('a'); time.sleep(8)
     say('RESET', n, 'after', J(conf()), 'history file', (PROFILE / 'typing_history.dat').exists(), 'history', J(unseal(PROFILE / 'typing_history.dat')))
 
 

@@ -87,6 +87,19 @@ class Page:
         say('view', view[:1], 'title', [w[1] for w in windows() if w[0] == self.h])
         pid = wintypes.DWORD(); user32.GetWindowThreadProcessId(self.h, ctypes.byref(pid))
         lib.hook(pid.value)
+        self.ime_on()
+
+    def ime_on(self):
+        """A new browser starts with the input method off."""
+        for n in range(4):
+            focus(self.h); press(*self.end_of('i')); time.sleep(0.8); CALLS.clear()
+            tap('a'); time.sleep(1.0); v = ask()['values']['i']
+            on = v != 'a' and shown() != ''
+            say('IME', n, 'on' if on else 'off', repr(v))
+            key(0x1B, 0.1); key(0x1B, 0.1); ask('reset'); time.sleep(0.3)
+            if on: return
+            press(*self.end_of('i')); time.sleep(0.5); key(0x19, 0.8)
+        raise RuntimeError('the input method does not come on')
 
     def at(self, x, y): return (int(self.vx + x), int(self.vy + y))
 
