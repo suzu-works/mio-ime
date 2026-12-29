@@ -14,9 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "new", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "new", "suite": "amode", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "taskbar", "rep": 1, "args": ""}
+          - {"ver": "new", "suite": "taskbar", "rep": 1, "args": ""}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
@@ -54,7 +53,6 @@ jobs:
           case "${{ matrix.args }}" in
             electron*) mkdir -p w/el && cp tools/round7/el/* w/el/ && (cd w/el && npm install --no-audit --no-fund electron@38) ;;
           esac
-          cp w/x.msi w/new.msi
           sha256sum w/x.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
       - name: Type
