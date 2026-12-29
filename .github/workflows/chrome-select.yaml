@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,tab,enter"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,tab,enter"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "space,henkan,space", load: "idle", actions: "none,tab,enter"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,tab,enter"}
+          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle", actions: "none,henkan,space,eisu,a,kyou"}
+          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle", actions: "none,henkan,space,eisu,a,kyou"}
+          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,henkan,space,eisu,a,kyou,tab,enter"}
+          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,henkan,space,eisu,a,kyou,tab,enter"}
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
