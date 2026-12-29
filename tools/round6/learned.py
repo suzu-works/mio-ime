@@ -123,22 +123,18 @@ def press(c, wait=1.5):
 
 
 def settings():
-    set_scale(150); time.sleep(3)
+    # large enough for the whole page: nothing has to be scrolled
+    set_resolution(3840, 2160); time.sleep(4); set_scale(200); time.sleep(5); say('screen', screen_size(), get_scale())
     subprocess.Popen([str(lib.DIR / 'mozc_tool.exe'), '--mode=config_dialog']); time.sleep(7)
     w = window(['mio の設定']); time.sleep(1)
-    place(w.handle, 40, 0, 1120, 1020); time.sleep(1.5)
+    place(w.handle, 40, 0, 1500, 2070); time.sleep(2)
     press(control(w, '学習と履歴', 'CheckBox'))
     return w
 
 
 def card_picture(w):
-    """The card with the buttons that delete: the scroll bar pulled to the end."""
+    """The card with the buttons that delete."""
     r = w.rectangle(); say('window', (r.left, r.top, r.right, r.bottom))
-    x = r.right - 18
-    top = r.top + (r.bottom - r.top) // 3
-    move_abs(x, top); time.sleep(0.2); mouse(0x0002); time.sleep(0.2)
-    for k in range(1, 21): move_abs(x, top + (r.bottom - top - 8) * k / 20); time.sleep(0.03)
-    mouse(0x0004); time.sleep(1.5)
     buttons = []
     for c in w.descendants(control_type='Button'):
         t = c.window_text()
@@ -154,7 +150,7 @@ def close(w):
     c = control(w, 'キャンセル', 'Button')
     if c is not None: press(c, 2)
     if window(['mio の設定'], 2): w.close(); time.sleep(2)
-    set_scale(100); time.sleep(3)
+    set_scale(100); time.sleep(3); set_resolution(1920, 1080); time.sleep(4)
 
 
 def forget(w, name, answer):
@@ -162,6 +158,8 @@ def forget(w, name, answer):
     if btn is None: say('BUTTON', name, 'NOT FOUND'); return False
     try: btn.iface_scroll_item.ScrollIntoView(); time.sleep(0.8)
     except Exception as e: say('scroll', e)
+    q = btn.rectangle()
+    if q.bottom > screen_size()[1] - 100: say('BUTTON', name, 'NOT ON SCREEN', (q.top, q.bottom)); return False
     press(btn, 2)
     box_button = None
     for x in Desktop(backend='uia').windows():
@@ -169,6 +167,7 @@ def forget(w, name, answer):
             c = control(scope, answer, 'Button')
             if c is not None: box_button = c; break
         if box_button: break
+    say('CONFIRM', name, answer, 'shown' if box_button else 'MISSING')
     if box_button is None: say('CONFIRM', name, answer, 'NOT FOUND'); shot(f'confirm-missing', full=True); tap('esc'); return False
     if name == NAMES3[0][0] and answer == 'やめる': shot(f'confirm-{VER}', full=True)
     press(box_button, 2.5)

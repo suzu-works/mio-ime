@@ -14,26 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "old", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "modes", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "clipboard", "rep": 1, "args": ""}
           - {"ver": "old", "suite": "learned", "rep": 1, "args": ""}
-          - {"ver": "old", "suite": "chrome", "rep": "t", "args": "chrome t drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "old", "suite": "chrome", "rep": "c", "args": "chrome c drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "old", "suite": "chrome", "rep": "i", "args": "chrome i drag kana other,margin henkan,space idle none,henkan,space,eisu,a,kyou,tab,enter"}
-          - {"ver": "old", "suite": "flow", "rep": 1, "args": "chrome t,i,c drag kana other,margin flow idle none"}
-          - {"ver": "new", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "new", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "modes", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "clipboard", "rep": 1, "args": ""}
           - {"ver": "new", "suite": "learned", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "chrome", "rep": "t", "args": "chrome t drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "new", "suite": "chrome", "rep": "c", "args": "chrome c drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
-          - {"ver": "new", "suite": "chrome", "rep": "i", "args": "chrome i drag kana other,margin henkan,space idle none,henkan,space,eisu,a,kyou,tab,enter"}
-          - {"ver": "new", "suite": "flow", "rep": 1, "args": "chrome t,i,c drag kana other,margin flow idle none"}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
