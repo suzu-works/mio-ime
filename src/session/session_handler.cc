@@ -71,6 +71,7 @@
 #include "session/monthly_recap.h"
 #include "session/typing_history.h"
 #include "prediction/app_tone.h"
+#include "prediction/personal_memory.h"
 #include "session/first_run_welcome.h"
 #include "session/zenz_context_request.h"
 
@@ -356,6 +357,7 @@ bool SessionHandler::Shutdown(commands::Command* command) {
 bool SessionHandler::Reload(commands::Command* command) {
   MOZC_VLOG(1) << "Reloading server";
   UpdateSessions(nullptr, /*force=*/true);
+  prediction::CheckLearnedFilesAtNextUse();
   engine_->Reload();
   return true;
 }
@@ -633,18 +635,6 @@ void SessionHandler::MaybeUpdateConfig(commands::Command* command) {
   // A persistence failure is not a session failure; the key is not replayed.
 }
 
-void SessionHandler::ApplyPlainModeRequest(commands::Command* command) {
-  if (!command->output().has_sakiyomi_plain_mode() ||
-      command->output().has_config()) {
-    return;
-  }
-  // config_ is the setting the user saved (session_config_ is the plain copy
-  // with sakiyomi's features turned off), so only the mode itself changes.
-  config::Config next = *config_;
-  next.set_run_with_you_plain_mode(command->output().sakiyomi_plain_mode());
-  *command->mutable_output()->mutable_config() = std::move(next);
-}
-
 bool SessionHandler::SendKey(commands::Command* command) {
   const SessionID id = command->input().id();
   std::unique_ptr<session::Session>* session = session_map_->MutableLookup(id);
@@ -666,7 +656,6 @@ bool SessionHandler::SendKey(commands::Command* command) {
   if (record_typing) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
-  ApplyPlainModeRequest(command);
   AskToOpenWaitingWindow(command);
   MaybeUpdateConfig(command);
   return true;
@@ -734,7 +723,6 @@ bool SessionHandler::SendCommand(commands::Command* command) {
   if (record_typing) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
-  ApplyPlainModeRequest(command);
   MaybeUpdateConfig(command);
   return true;
 }

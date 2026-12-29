@@ -2405,7 +2405,10 @@ bool Session::SendCommandImpl(commands::Command* command) {
         result = DoNothing(command);
         break;
       }
-      result = CycleSakiyomiMode(command);
+      context_->mutable_composer()->SetInputMode(transliteration::HIRAGANA);
+      command->mutable_output()->set_consumed(true);
+      OutputFromState(command);
+      result = true;
       break;
     case commands::SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE:
       result = DoNothing(command);
@@ -3057,7 +3060,8 @@ bool Session::ExecutePrecompositionCommand(
     case keymap::PrecompositionState::SUPPRESS_FIRST_SUGGESTION:
       return SuppressFirstSuggestion(command);
     case keymap::PrecompositionState::CYCLE_SAKIYOMI_MODE:
-      return CycleSakiyomiMode(command);
+      // The name stays for key tables saved with it: あ and A only.
+      return ToggleAlphanumericMode(command);
     case keymap::PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE:
       return RequestReconvertSelectionOrCycleSakiyomiMode(command);
     case keymap::PrecompositionState::PREDICT_AND_CONVERT:
@@ -10860,34 +10864,9 @@ bool Session::CommitHead(size_t count, commands::Command* command) {
 // あ (sakiyomi) → A (alphanumeric) → 標準変換 (plain conversion) → あ.
 // The mode itself is the setting run_with_you_plain_mode; the session only
 // asks for it in the output, and SessionHandler saves it.
-bool Session::CycleSakiyomiMode(commands::Command* command) {
-  command->mutable_output()->set_consumed(true);
-  const bool plain = context_->GetConfig().run_with_you_plain_mode();
-  composer::Composer* composer = context_->mutable_composer();
-  std::optional<bool> next_plain;
-  if (composer->GetInputMode() != transliteration::HIRAGANA) {
-    // A → 標準変換 (or back to あ when A was reached from 標準変換).
-    composer->SetInputMode(transliteration::HIRAGANA);
-    next_plain = !plain;
-  } else if (plain) {
-    // 標準変換 → あ.
-    next_plain = false;
-  } else {
-    // あ → A.
-    composer->ToggleInputMode();
-  }
-  OutputFromState(command);
-  if (next_plain.has_value()) {
-    command->mutable_output()->set_sakiyomi_plain_mode(*next_plain);
-    command->mutable_output()->set_notice(*next_plain ? "標準変換にしました"
-                                                      : "mio に戻しました");
-  }
-  return true;
-}
-
 // sakiyomi: the 変換 key. The client looks for selected text first (as for
-// Space); only when there is none does it send CYCLE_SAKIYOMI_MODE, so that
-// the mode never changes when the key reconverts.
+// Space); only when there is none does it send CYCLE_SAKIYOMI_MODE, which
+// gives あ whatever the mode was.
 bool Session::RequestReconvertSelectionOrCycleSakiyomiMode(
     commands::Command* command) {
   if (context_->state() != ImeContext::PRECOMPOSITION) {

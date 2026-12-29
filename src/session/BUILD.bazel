@@ -793,6 +793,7 @@ mozc_cc_library(
         "//engine:engine_interface",
         "//engine:supplemental_model_interface",
         "//prediction:app_tone",
+        "//prediction:personal_memory",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//protocol:dictionary_cost_limits",

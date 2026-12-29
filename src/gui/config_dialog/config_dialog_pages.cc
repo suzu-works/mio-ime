@@ -970,22 +970,44 @@ void ConfigDialog::BuildLearningPage() {
           [this]() { ClearUserPrediction(); });
   connect(unused, &QPushButton::clicked, this,
           [this]() { ClearUnusedUserPrediction(); });
-  const auto reset_file = [this](const char* file_name, const QString& question,
-                                 const QString& act) {
+  const auto reset_file = [this](const std::vector<const char*>& file_names,
+                                 const QString& question, const QString& act) {
     if (!mio::Confirm(this, windowTitle(), question,
                       QStringLiteral("元に戻せません。"), act)) {
-      return;
+      return false;
     }
-    FileUtil::UnlinkIfExists(
-        FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(), file_name))
-        .IgnoreError();
+    for (const char* file_name : file_names) {
+      FileUtil::UnlinkIfExists(
+          FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(), file_name))
+          .IgnoreError();
+    }
+    return true;
   };
   connect(add_delete(QStringLiteral("続きの言葉の学習")), &QPushButton::clicked,
           this, [reset_file]() {
-            reset_file("continuation_learned.tsv",
+            reset_file({"continuation_learned.tsv"},
                        QStringLiteral("続きの言葉の学習を消しますか？"),
                        QStringLiteral("消す"));
           });
+  // The conversion process forgets them as soon as it is told to look.
+  const auto add_forget = [this, add_delete, reset_file](
+                              const QString& name,
+                              const std::vector<const char*>& files) {
+    connect(add_delete(name), &QPushButton::clicked, this,
+            [this, name, files, reset_file]() {
+              if (!reset_file(files, QStringLiteral("%1を消しますか？").arg(name),
+                              QStringLiteral("消す"))) {
+                return;
+              }
+              client_->CheckVersionOrRestartServer();
+              client_->Reload();
+            });
+  };
+  add_forget(QStringLiteral("アプリごとの選び方"),
+             {"app_conversion_memory.tsv"});
+  add_forget(QStringLiteral("打ち間違いの直し方"),
+             {"typo_learned.tsv", "typo_fix_rejected.tsv"});
+  add_forget(QStringLiteral("数字の書き方"), {"number_style_learned.tsv"});
   connect(add_delete(QStringLiteral("貼って覚えさせた言い回し")),
           &QPushButton::clicked, this, [this]() { ClearPastedPhrases(); });
   // Words hidden before 「この候補を出さない」 was taken out stay hidden until
@@ -997,7 +1019,7 @@ void ConfigDialog::BuildLearningPage() {
     auto* bring_back = MakeButton(QStringLiteral("元に戻す…"), card);
     AddButton(card, QStringLiteral("続きに出さないと決めた言葉"), bring_back);
     connect(bring_back, &QPushButton::clicked, this, [reset_file]() {
-      reset_file("continuation_suppress.tsv",
+      reset_file({"continuation_suppress.tsv"},
                  QStringLiteral("出さないと決めた言葉を、また出しますか？"),
                  QStringLiteral("また出す"));
     });

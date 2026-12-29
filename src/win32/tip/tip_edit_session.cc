@@ -705,8 +705,7 @@ bool OnOutputReceivedImpl(TipTextService* text_service,
         }
         case SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE: {
           // sakiyomi: the 変換 key. Selected text is reconverted as before;
-          // otherwise the server goes on to the next mode
-          // (あ → A → 標準変換 → あ) and that output is applied.
+          // otherwise the server gives あ and that output is applied.
           const ReconvertSelectionResult result =
               ReconvertSelectionOrKeepFallbackOutput(text_service, context,
                                                       &new_output);

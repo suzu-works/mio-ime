@@ -32,7 +32,12 @@
 #include <string>
 #include <vector>
 
+#include "absl/time/time.h"
+#include "base/clock_mock.h"
+#include "base/file_util.h"
+#include "base/system_util.h"
 #include "testing/gunit.h"
+#include "testing/mozctest.h"
 
 namespace mozc::prediction {
 namespace {
@@ -181,6 +186,18 @@ TEST(CopyHistoryTest, KeepsNewestFirstAndRespectsCapacity) {
   EXPECT_EQ(history.Items(0),
             (std::vector<std::string>{"two", "four", "three"}));
   EXPECT_EQ(history.Items(1), (std::vector<std::string>{"two"}));
+}
+
+// Every application reports the clipboard with its first key.
+TEST(CopyHistoryTest, TheSameTextFromAnotherApplicationIsNotANewCopy) {
+  CopyHistory history(3);
+  EXPECT_TRUE(history.Add("one", 100));
+  EXPECT_TRUE(history.Add("one", 500));
+  EXPECT_EQ(history.RecentItem(520, 60), "");
+  EXPECT_EQ(history.RecentItem(150, 60), "one");
+  history.Add("two", 600);
+  history.Add("one", 700);
+  EXPECT_EQ(history.RecentItem(720, 60), "one");
 }
 
 TEST(CopyHistoryTest, IgnoresEmptyLongAndWhenOff) {
@@ -524,6 +541,54 @@ TEST(EscapeTest, RoundTrip) {
   const std::string text = "a\tb\nc\\d";
   EXPECT_EQ(UnescapeField(EscapeField(text)), text);
   EXPECT_EQ(EscapeField("x\ry"), "xy");
+}
+
+class LearnedFilesTest : public ::mozc::testing::TestWithTempUserProfile {
+ protected:
+  LearnedFilesTest() : clock_(absl::FromUnixSeconds(1000000)) {}
+  static std::string Path(const char* name) {
+    return FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(), name);
+  }
+  ScopedClockMock clock_;
+};
+
+// The settings window deletes the file while the server still remembers.
+TEST_F(LearnedFilesTest, DeletedFilesAreForgottenAndDoNotComeBack) {
+  AppConversionMemory& memory = AppConversionMemory::Global();
+  const std::string path = Path("app_conversion_memory.tsv");
+  const auto learn = [&](const char* key, const char* value) {
+    memory.Record("a.exe", key, value, /*strong=*/true, 1000000);
+    memory.Record("a.exe", key, value, /*strong=*/true, 1000000);
+  };
+  AppConversionMemory::SetPersistenceEnabled(true);
+  AppConversionMemory::MaybeLoadFile();
+  learn("きのう", "機能");
+  AppConversionMemory::FlushIfDue(1000000, /*force=*/true);
+  ASSERT_TRUE(FileUtil::FileExists(path).ok());
+
+  // Within the minute between two looks at the file.
+  ASSERT_TRUE(FileUtil::Unlink(path).ok());
+  AppConversionMemory::MaybeLoadFile();
+  EXPECT_EQ(memory.Preferred("a.exe", "きのう"), "機能");
+  CheckLearnedFilesAtNextUse();
+  AppConversionMemory::MaybeLoadFile();
+  EXPECT_EQ(memory.Preferred("a.exe", "きのう"), "");
+
+  // Something new was learned before the server looked.
+  learn("きのう", "機能");
+  AppConversionMemory::FlushIfDue(1000000, /*force=*/true);
+  ASSERT_TRUE(FileUtil::Unlink(path).ok());
+  learn("かいぎ", "会議");
+  AppConversionMemory::FlushIfDue(1000000, /*force=*/true);
+  EXPECT_FALSE(FileUtil::FileExists(path).ok());
+  EXPECT_EQ(memory.size(), 0);
+
+  // And it learns again.
+  learn("かいぎ", "会議");
+  AppConversionMemory::FlushIfDue(1000000, /*force=*/true);
+  EXPECT_TRUE(FileUtil::FileExists(path).ok());
+  EXPECT_EQ(memory.Preferred("a.exe", "かいぎ"), "会議");
+  memory.Clear();
 }
 
 }  // namespace

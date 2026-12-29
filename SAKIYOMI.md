@@ -2771,3 +2771,20 @@ the lines with the mouse and says what is wrong.
 - `run_with_you_inline_accept_key` defaults to Tab. A stored Enter was mostly the
   old default written by the settings dialog, so it is replaced once
   (`run_with_you_inline_key_updated`).
+
+## 2026-12-29: two modes on the keys, and forgetting what was learned
+
+- Caps Lock (英数) with nothing typed: あ and A only. Until 1.2.58 it went
+  あ → A → 標準変換, and since 標準変換 also shows あ, English took two presses
+  from there. The 変換 key gives あ whatever the mode was; selected text is
+  still reconverted. 標準変換 stays, from the あ menu and the settings only; the
+  keys do not leave it.
+- The key-table names (CycleSakiyomiMode) and the command numbers stay: saved
+  key tables have them, and applications keep the old TIP until they restart.
+- Each application sends the clipboard with its first key, so an old copy
+  looked new in the next application. The newest text keeps its time when it
+  comes again.
+- 「覚えた内容を消す」 has アプリごとの選び方, 打ち間違いの直し方 (learned slips
+  and the automatic corrections that were taken back) and 数字の書き方. The
+  window deletes the file and sends Reload, so that the server looks at once;
+  a file that is gone is never written again from memory.
