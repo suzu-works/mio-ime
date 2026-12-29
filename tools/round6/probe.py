@@ -12,7 +12,7 @@ def describe(kind, data):
     if kind == 'out':
         o = cp.Output(); o.ParseFromString(data)
         if o.HasField('result'):
-            say('OUT', text_format.MessageToString(o, as_utf8=True).replace('\n', ' ')[:900])
+            say('OUT result', o.result.value, 'cands', J([c.value for c in o.candidate_window.candidate]) if o.HasField('candidate_window') else None)
     elif kind == 'in':
         m = cp.Input(); m.ParseFromString(data)
         if m.type == cp.Input.SEND_KEY and m.key.special_key == cp.KeyEvent.ENTER:
@@ -24,11 +24,12 @@ def describe(kind, data):
 
 lib.describe = describe
 say(ps("Set-Clipboard -Value '紫陽花の栞'"))
-for i in range(5):
-    for k in ('osewaninatte', 'orimasu', 'kyouhaiitennkidesu'):
-        a.front() if i == 0 and k == 'osewaninatte' else None
-        letters(k); time.sleep(1.2); tap('enter'); time.sleep(1.6)
-        say('AFTER', i, k, J(a.text()), 'windows', cand_windows(), [w[2] for w in windows() if w[2].startswith('Mio') or w[2].startswith('Mozc')])
-        if i in (0, 4): shot(f'probe-{i}-{k}', (100, 80, 900, 420))
-say('CONFIG', str(config()).replace('\n', ' '))
+for i in range(4):
+    for n in (0, 1, 2, 3):
+        for k in ('kazamidori', 'womiru'):
+            letters(k); time.sleep(1.2)
+            for _ in range(n): tap('space'); time.sleep(0.6)
+            tap('enter'); time.sleep(1.6)
+            say('AFTER', i, 'spaces', n, k, J(a.text())[-40:], 'windows', len(cand_windows()))
+            if cand_windows(): shot(f'probe-{i}-{n}-{k}', (100, 80, 900, 420))
 say('DONE')

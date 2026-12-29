@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "flow", "rep": 1, "args": "chrome t,i,c drag kana other,margin flow idle none"}
+          - {"ver": "old", "suite": "probe", "rep": 1, "args": ""}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
