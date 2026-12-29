@@ -1668,6 +1668,7 @@ mozc_cc_library(
         "//converter:attribute",
         "//converter:segments",
         "//prediction:app_tone",
+        "//prediction:continuation_user",
         "//prediction:personal_memory",
         "//prediction:topic_clusters",
         "//prediction:topic_context",

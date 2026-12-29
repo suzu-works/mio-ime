@@ -81,6 +81,11 @@ class TipEditSession {
   static bool OnSetFocusAsync(TipTextService* text_service,
                               ITfDocumentMgr* document_manager);
 
+  // Ends what was being typed in |document_manager| when the focus leaves it.
+  // Only for Chromium, which tells nothing when the page's margin is clicked.
+  static void OnLeaveDocument(TipTextService* text_service,
+                              ITfDocumentMgr* document_manager);
+
   // Begins an async edit session to handle on-mode-changed event.
   static bool OnModeChangedAsync(TipTextService* text_service);
   // Begins an async edit session to handle on-open-close-changed event.

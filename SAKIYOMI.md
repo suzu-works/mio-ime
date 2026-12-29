@@ -2793,3 +2793,30 @@ the lines with the mouse and says what is wrong.
   the click ends the composition, the TIP sends SUBMIT, and the server answered
   with next words, which stayed at the old place. SUBMIT now commits without
   next words. Without Space or 変換 it did not happen in about 4,900 tries.
+
+### Found by reading everything through (same day)
+
+- A command without a context (a candidate picked with the mouse, a click
+  elsewhere) lost what the field was: text of a private window went into
+  モジレコ and 月末まとめ as it was. `SessionHandler::FillFieldFromLastKey`
+  gives such a command the flags and the application of the last key. The
+  もしかして word wrote to its two files from private fields too.
+- A slip taken back once counted again with every later commit of the word
+  (かいぎ → 介護). It counts once.
+- 「続きの言葉の学習を消す」 could be undone by the next write; it is now like
+  the other buttons. `RunWithYouRewriter::Sync` writes what was learned in the
+  last seconds before the server ends.
+- Chromium tells nothing when the page's margin is clicked while something is
+  being typed: `TipEditSession::OnLeaveDocument` ends it, as a click into
+  another field does.
+- 初期値に戻す keeps モジレコ and the list of applications without a record: it
+  used to delete the record although the question says that history stays.
+- コピー棚: copying inside its own boxes makes no card; Shift is let go before
+  まとめて貼る; the button has the size of its own monitor; it does not climb
+  over a taskbar that hides itself; saved pins that could not be read are not
+  written over.
+- Update: the installer's checksum is looked at again right before it runs; a
+  proxy that wants a sign-in (407) no longer stops the other ways.
+- Known, not changed: the client's SET_REQUEST (every new session) switches the
+  next-word list after Enter off until the settings are saved again. Whether it
+  should always show is the owner's decision.

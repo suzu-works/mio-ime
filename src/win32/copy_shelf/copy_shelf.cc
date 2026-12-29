@@ -20,12 +20,14 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "absl/status/status.h"
 #include "base/const.h"
 #include "base/sakiyomi_process_names.h"
 #include "base/file_util.h"
@@ -1091,6 +1093,7 @@ class CopyShelf {
   // back when the shelf is switched on (and the old copy_pins.tsv moved
   // onto the shelf once), saved after every change of a pinned card.
   void LoadPinnedCards();
+  std::optional<std::string> ReadPinFile(const std::string& path);
   void MigrateOldPins();
   // Saves when the model reports a change (or always with |force|).
   // Returns false when the file could not be written.
@@ -1150,6 +1153,10 @@ class CopyShelf {
 
   // Geometry of the panel (client coordinates).
   double Scale() const { return dpi_ / 96.0; }
+  // The handle may be on another monitor than the shelf.
+  int HandleS(int v) const {
+    return static_cast<int>(v * handle_dpi_ / 96.0 + 0.5);
+  }
   int S(int v) const { return static_cast<int>(v * Scale() + 0.5); }
   // Pixels back to 96 DPI units (the saved size of the shelf).
   int Unscale(int px) const { return static_cast<int>(px / Scale() + 0.5); }
@@ -1332,6 +1339,7 @@ class CopyShelf {
   ShelfPlace move_place_;
   uint64_t glow_until_ = 0;
   uint32_t dpi_ = 96;
+  uint32_t handle_dpi_ = 96;
   RECT handle_rect_ = {0, 0, 0, 0};
   RECT panel_rect_ = {0, 0, 0, 0};
   int panel_alpha_ = 0;
@@ -1366,6 +1374,8 @@ class CopyShelf {
 
   // The last SavePins failed: the next one writes even without a change.
   bool pins_unsaved_ = false;
+  // A saved pin was there and could not be read: nothing is written over it.
+  bool pins_unread_ = false;
 
   // In-place edit.
   HWND edit_ = nullptr;
@@ -1513,16 +1523,16 @@ void CopyShelf::MakeFonts() {
     *f = nullptr;
   }
   static const wchar_t* face = PickFontFace();
-  const auto make = [&](int px, int weight) {
-    return ::CreateFontW(-S(px), 0, 0, 0, weight, FALSE, FALSE, FALSE,
+  const auto make = [&](int height, int weight) {
+    return ::CreateFontW(-height, 0, 0, 0, weight, FALSE, FALSE, FALSE,
                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                          DEFAULT_PITCH | FF_DONTCARE, face);
   };
-  font_ = make(13, FW_NORMAL);
-  font_bold_ = make(12, FW_BOLD);
-  font_small_ = make(11, FW_NORMAL);
-  font_count_ = make(10, FW_BOLD);
+  font_ = make(S(13), FW_NORMAL);
+  font_bold_ = make(S(12), FW_BOLD);
+  font_small_ = make(S(11), FW_NORMAL);
+  font_count_ = make(HandleS(10), FW_BOLD);
   HDC dc = ::GetDC(nullptr);
   HGDIOBJ old = ::SelectObject(dc, font_);
   TEXTMETRICW tm = {};
@@ -1813,6 +1823,12 @@ bool CopyShelf::FocusLooksLikePassword() const {
 void CopyShelf::OnClipboardUpdate() {
   ::KillTimer(host_, kTimerRetry);
   if (::GetClipboardSequenceNumber() == ignore_seq_) return;  // our own copy
+  // Copied in the shelf's own boxes (editing a card, search): a new card could
+  // push out the very card being edited.
+  if (const HWND owner = ::GetClipboardOwner();
+      owner != nullptr && panel_ != nullptr && ::IsChild(panel_, owner)) {
+    return;
+  }
   RefreshSettings();
   if (!enabled_) return;
   // Copies from the apps of the モジレコ "記録しないアプリ" list are not shown.
@@ -2160,9 +2176,23 @@ std::string NewPinImageName(int64_t copied_at) {
 
 }  // namespace
 
+// Tries for a moment when another program (a virus scanner, a backup) holds the
+// file. Nothing when it is not there or cannot be read.
+std::optional<std::string> CopyShelf::ReadPinFile(const std::string& path) {
+  for (int i = 0; i < 5; ++i) {
+    auto contents = FileUtil::GetContents(path);
+    if (contents.ok()) return *std::move(contents);
+    if (absl::IsNotFound(FileUtil::FileExists(path))) return std::nullopt;
+    ::Sleep(100);
+  }
+  pins_unread_ = true;
+  return std::nullopt;
+}
+
 void CopyShelf::LoadPinnedCards() {
-  const auto contents = FileUtil::GetContents(ProfilePath(kSavedPinsFile));
-  if (contents.ok()) {
+  const std::optional<std::string> contents =
+      ReadPinFile(ProfilePath(kSavedPinsFile));
+  if (contents.has_value()) {
     const uint64_t now = ::GetTickCount64();
     for (const SavedPin& pin : ParseSavedPins(*contents)) {
       ShelfCard card;
@@ -2181,8 +2211,9 @@ void CopyShelf::LoadPinnedCards() {
           }
           break;
         case CardKind::kImage: {
-          const auto bytes = FileUtil::GetContents(PinImagePath(pin.image_file));
-          if (!bytes.ok() || bytes->empty() ||
+          const std::optional<std::string> bytes =
+              ReadPinFile(PinImagePath(pin.image_file));
+          if (!bytes.has_value() || bytes->empty() ||
               bytes->size() > ShelfModel::kMaxImageBytes) {
             continue;  // the picture's file is gone: the card goes too
           }
@@ -2231,6 +2262,10 @@ bool CopyShelf::SavePins(bool force) {
   // TakePinsChanged first, so that the flag never stays set.
   const bool changed = model_.TakePinsChanged();
   if (!changed && !force && !pins_unsaved_) return true;
+  if (pins_unread_) {
+    pins_unsaved_ = true;
+    return false;
+  }
   const std::string dir = ProfilePath(kSavedPinsDir);
   std::vector<SavedPin> pins;
   std::vector<std::string> used_files;
@@ -2930,7 +2965,7 @@ HMONITOR CopyShelf::MonitorForPlace(ShelfRect* work) const {
 ShelfPlace CopyShelf::EffectivePlace(const ShelfRect& work) const {
   const ShelfPlace& place = moving_ ? move_place_ : place_;
   if (place.has_position) return place;
-  ShelfPlace def = DefaultPlace(work, S(kHandleLen), S(kMargin));
+  ShelfPlace def = DefaultPlace(work, HandleS(kHandleLen), HandleS(kMargin));
   def.open_pinned = place.open_pinned;
   return def;
 }
@@ -2991,8 +3026,10 @@ void CopyShelf::Layout() {
     }
   }
   const uint32_t dpi = DpiOfMonitor(free_panel ? panel_monitor : monitor);
-  if (dpi != dpi_ || font_ == nullptr) {
+  const uint32_t handle_dpi = DpiOfMonitor(monitor);
+  if (dpi != dpi_ || handle_dpi != handle_dpi_ || font_ == nullptr) {
     dpi_ = dpi;
+    handle_dpi_ = handle_dpi;
     MakeFonts();
     if (edit_ != nullptr) {
       ::SendMessageW(edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
@@ -3007,8 +3044,8 @@ void CopyShelf::Layout() {
   }
   const ShelfPlace place = EffectivePlace(work);
   edge_ = place.edge;
-  const ShelfRect handle = HandleRect(place, work, S(kHandleLen),
-                                      S(kHandleThick));
+  const ShelfRect handle = HandleRect(place, work, HandleS(kHandleLen),
+                                      HandleS(kHandleThick));
 
   // All cards, in drawing order: the newest on top, older ones below,
   // wherever the handle is (pinned cards are not put apart).
@@ -3096,7 +3133,8 @@ void CopyShelf::Layout() {
     ::SetWindowRgn(handle_,
                    ::CreateRoundRectRgn(0, 0, handle.width() + 1,
                                         handle.height() + 1,
-                                        S(kHandleThick), S(kHandleThick)),
+                                        HandleS(kHandleThick),
+                                        HandleS(kHandleThick)),
                    FALSE);
   }
 
@@ -3374,6 +3412,13 @@ void CopyShelf::OnWatch() {
     const HWND top = ::WindowFromPoint(center);
     // (Under the pins' own tooltip it is on top already.)
     if (top != w && (tip_ == nullptr || top != tip_)) {
+      // A taskbar that hides itself has come out: it goes again.
+      wchar_t name[64] = {};
+      ::GetClassNameW(::GetAncestor(top, GA_ROOT), name, 64);
+      if (::wcscmp(name, L"Shell_TrayWnd") == 0 ||
+          ::wcscmp(name, L"Shell_SecondaryTrayWnd") == 0) {
+        return;
+      }
       ::SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
                          SWP_NOOWNERZORDER);
@@ -5209,15 +5254,27 @@ void CopyShelf::PasteSelected() {
   Layout();
   // The app being written in still has the keyboard (the shelf does not
   // take it): paste there.
-  INPUT in[4] = {};
-  for (INPUT& i : in) i.type = INPUT_KEYBOARD;
-  in[0].ki.wVk = VK_CONTROL;
-  in[1].ki.wVk = 'V';
-  in[2].ki.wVk = 'V';
-  in[2].ki.dwFlags = KEYEVENTF_KEYUP;
-  in[3].ki.wVk = VK_CONTROL;
-  in[3].ki.dwFlags = KEYEVENTF_KEYUP;
-  ::SendInput(4, in, sizeof(INPUT));
+  std::vector<INPUT> in;
+  const auto add = [&in](WORD key, DWORD flags) {
+    INPUT i = {};
+    i.type = INPUT_KEYBOARD;
+    i.ki.wVk = key;
+    i.ki.dwFlags = flags;
+    in.push_back(i);
+  };
+  // Shift may still be down from choosing the cards: Ctrl+Shift+V is another
+  // command.
+  for (const WORD key : {VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU}) {
+    if (::GetAsyncKeyState(key) & 0x8000) {
+      add(key, KEYEVENTF_KEYUP |
+                   (key == VK_RMENU ? KEYEVENTF_EXTENDEDKEY : 0));
+    }
+  }
+  add(VK_CONTROL, 0);
+  add('V', 0);
+  add('V', KEYEVENTF_KEYUP);
+  add(VK_CONTROL, KEYEVENTF_KEYUP);
+  ::SendInput(static_cast<UINT>(in.size()), in.data(), sizeof(INPUT));
 }
 
 // Esc clears the chosen cards while the mouse is over the shelf (the shelf

@@ -52,6 +52,7 @@
 #include "converter/candidate.h"
 #include "converter/segments.h"
 #include "prediction/app_tone.h"
+#include "prediction/continuation_user.h"
 #include "prediction/personal_memory.h"
 #include "prediction/topic_clusters.h"
 #include "prediction/topic_context.h"
@@ -984,7 +985,8 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       // Every typed word is remembered (RAM, 180 s, per application): the slip
       // is often a plain kana word (つぺっく) that never shows a leftover
       // letter, and it is only learned if the next commit is a near miss.
-      if (raw.size() >= 4 && raw.size() <= 24) {
+      if (raw.size() >= 4 && raw.size() <= 24 && !request.incognito_mode() &&
+          !request.context().is_private_input()) {
         NoteRecentRaw(app, raw, NowSeconds());
       }
       // A slip is offered second. Where the text already reads an English word
@@ -1224,6 +1226,8 @@ void LearnTypos(const ConversionRequest& request, const Segments& segments) {
         SetNotice("「" + r.raw + "」は「" + c.value +
                   "」の打ち間違いだと覚えました");
       }
+      // Once taken back is one time, however often the word follows.
+      done.push_back(r.raw);
       break;
     }
   }
@@ -1280,6 +1284,17 @@ void LearnNumbers(const ConversionRequest& request, const Segments& segments) {
   NumberStylePrefs::FlushIfDue(NowSeconds(), /*force=*/false);
 }
 }  // namespace
+
+// At shutdown, among others: what was learned in the last seconds is written.
+bool RunWithYouRewriter::Sync() {
+  const int64_t now = NowSeconds();
+  AppConversionMemory::FlushIfDue(now, /*force=*/true);
+  NumberStylePrefs::FlushIfDue(now, /*force=*/true);
+  TypoLearned::FlushIfDue(now, /*force=*/true);
+  prediction::TypoFix::FlushIfDue(now, /*force=*/true);
+  prediction::ContinuationUser::FlushIfDue(now, /*force=*/true);
+  return true;
+}
 
 void RunWithYouRewriter::Finish(const ConversionRequest& request,
                                 const Segments& segments) {

@@ -9214,12 +9214,14 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
         context_->composer().GetStringForPreedit() == space_cycle_->shown) {
       // Enter on the word: this typing means it, also when it is a reading of
       // its own (いらんなばあい).
-      for (int i = 0; i < kTimesForReading; ++i) {
-        prediction::TypoLearned::Global().Record(space_cycle_->raw,
-                                                 space_cycle_->shown);
+      if (CanRememberTypos()) {
+        for (int i = 0; i < kTimesForReading; ++i) {
+          prediction::TypoLearned::Global().Record(space_cycle_->raw,
+                                                   space_cycle_->shown);
+        }
+        prediction::TypoLearned::FlushIfDue(
+            absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
       }
-      prediction::TypoLearned::FlushIfDue(
-          absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
     }
     if (real_key) space_cycle_.reset();
     return false;
@@ -9258,13 +9260,26 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   return false;
 }
 
+// Both files keep what was typed: not from a private window or a password
+// field, nor when nothing is to be learned (as RunWithYouRewriter::Finish).
+bool Session::CanRememberTypos() const {
+  const config::Config& config = context_->GetConfig();
+  return !config.incognito_mode() &&
+         !context_->GetRequest().is_incognito_mode() &&
+         config.history_learning_level() != config::Config::NO_HISTORY &&
+         !context_->client_context().is_private_input() &&
+         context_->composer().GetInputFieldType() !=
+             commands::Context::PASSWORD;
+}
+
 // What was typed comes back. When the word was not meant, next time it is only
 // in the list.
 void Session::RestoreTypingFromTheWord(const SpaceCycle& cycle,
                                        bool not_meant) {
   // Longer texts are not written to a file.
   constexpr size_t kMaxRememberedRaw = 40;
-  if (not_meant && cycle.raw.size() <= kMaxRememberedRaw) {
+  if (not_meant && cycle.raw.size() <= kMaxRememberedRaw &&
+      CanRememberTypos()) {
     prediction::TypoFix::Reject({cycle.raw, cycle.shown});
     prediction::TypoFix::FlushIfDue(
         absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);

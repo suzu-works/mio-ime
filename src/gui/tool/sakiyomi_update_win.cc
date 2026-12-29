@@ -238,7 +238,8 @@ bool HttpGetOnce(const std::string& url, const std::wstring& extra_headers,
         *detail = Detail("WinHttpQueryHeaders", ::GetLastError());
       } else if (status != 200) {
         *detail = "HTTP " + std::to_string(status);
-        *failed_before_data = false;
+        // 407: the proxy wants a sign-in; another way may still get through.
+        if (status != 407) *failed_before_data = false;
       } else {
         if (hooks != nullptr && hooks->on_length) {
           DWORD length = 0;
@@ -1322,7 +1323,19 @@ void UpdateWindow::StartInstall() {
   ShowStep(QStringLiteral("更新の準備をしています…"),
        QStringLiteral("次に出る Windows の確認画面で「はい」を押してください。"),
        -1, {}, QString());
-  Work([this]() {
+  Work([this, file = msi_path_, expected = info_.msi_sha256]() {
+    // The file may have waited for hours: look at it again before it gets
+    // administrator rights.
+    std::string actual;
+    if (!expected.empty() &&
+        (!Sha256OfFile(file, &actual) || actual != expected)) {
+      ::DeleteFileW(file.c_str());
+      Done([this, actual, expected]() {
+        OnDownloaded(kDownloadBadChecksum,
+                     "sha256 " + actual + " / expected " + expected, false);
+      });
+      return;
+    }
     const StopReport report = StopSakiyomiProcesses();
     Done([this, report]() { LaunchInstaller(report); });
   });

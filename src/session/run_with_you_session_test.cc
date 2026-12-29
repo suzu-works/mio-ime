@@ -801,6 +801,28 @@ TEST_F(SpaceDidYouMeanTest, EnterCommitsTheWord) {
   EXPECT_GE(prediction::TypoLearned::Global().Count("saiyop", "最初"), 3);
 }
 
+// What is typed in a private window is written to no file.
+TEST_F(SpaceDidYouMeanTest, NothingIsRememberedInAPrivateField) {
+  Use(/*live=*/false);
+  for (const auto key :
+       {commands::KeyEvent::ENTER, commands::KeyEvent::SPACE}) {
+    commands::Command command;
+    for (const char c : absl::string_view("saiyop")) {
+      command.Clear();
+      command.mutable_input()->set_type(commands::Input::SEND_KEY);
+      command.mutable_input()->mutable_key()->set_key_code(c);
+      command.mutable_input()->mutable_context()->set_is_private_input(true);
+      session_->SendKey(&command);
+    }
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    ASSERT_EQ(Preedit(command.output(), true), "最初")
+        << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(key, &command));
+    EXPECT_EQ(prediction::TypoLearned::Global().Count("saiyop", "最初"), 1);
+    EXPECT_FALSE(prediction::TypoFix::IsRejected({"saiyop", "最初"}));
+  }
+}
+
 TEST_F(SpaceDidYouMeanTest, ComesBeforeTheLiveConversion) {
   Use(/*live=*/true);
   commands::Command command;

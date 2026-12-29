@@ -195,9 +195,15 @@ class SessionHandler {
   // Empty on desktop by default; mobile platforms permit all paths.
   absl::flat_hash_set<std::string> allowed_engine_reload_paths_;
   bool is_available_ = false;
+  // Gives a command without a context (a candidate picked with the mouse, a
+  // click elsewhere) what the last key said about the field.
+  void FillFieldFromLastKey(SessionID id, commands::Input* input) const;
+
   // sakiyomi typing history: the application of each session, as the client
   // last reported it (commands without a context keep the last one).
   absl::flat_hash_map<SessionID, std::string> typing_history_app_;
+  // The kind of field each session was last typed in, without any text.
+  absl::flat_hash_map<SessionID, commands::Context> last_field_;
   uint32_t max_session_size_ = 0;
   absl::Time last_session_empty_time_ = absl::InfinitePast();
   absl::Time last_cleanup_time_ = absl::InfinitePast();

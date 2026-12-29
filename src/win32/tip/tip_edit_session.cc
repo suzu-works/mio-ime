@@ -37,6 +37,8 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <cwchar>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -180,6 +182,55 @@ class AsyncSetFocusEditSessionImpl final
   wil::com_ptr_nothrow<ITfContext> context_;
   const int32_t focus_revision_;
 };
+
+// Commits what was left in a field, as when the application ends the
+// composition itself. The text stays as the application shows it.
+class EndLeftCompositionEditSessionImpl final
+    : public TipComImplements<ITfEditSession> {
+ public:
+  EndLeftCompositionEditSessionImpl(
+      wil::com_ptr_nothrow<TipTextService> text_service,
+      wil::com_ptr_nothrow<ITfContext> context)
+      : text_service_(std::move(text_service)), context_(std::move(context)) {}
+
+  STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
+    TipPrivateContext* private_context =
+        text_service_->GetPrivateContext(context_.get());
+    if (private_context == nullptr ||
+        !private_context->last_output().has_preedit()) {
+      return S_OK;  // The application has ended it meanwhile.
+    }
+    BOOL thread_focus = TRUE;
+    if (SUCCEEDED(text_service_->GetThreadManager()->IsThreadFocus(
+            &thread_focus)) &&
+        thread_focus == FALSE) {
+      return S_OK;  // Another window: the text is gone on with later.
+    }
+    wil::com_ptr_nothrow<ITfComposition> composition =
+        TipCompositionUtil::GetComposition(context_.get(), write_cookie);
+    const HRESULT result = TipEditSessionImpl::OnCompositionTerminated(
+        text_service_.get(), context_.get(), composition.get(), write_cookie);
+    if (composition) composition->EndComposition(write_cookie);
+    return result;
+  }
+
+ private:
+  wil::com_ptr_nothrow<TipTextService> text_service_;
+  wil::com_ptr_nothrow<ITfContext> context_;
+};
+
+bool IsChromiumWindow(ITfContext* context) {
+  wil::com_ptr_nothrow<ITfContextView> view;
+  HWND window = nullptr;
+  if (FAILED(context->GetActiveView(&view)) || !view ||
+      FAILED(view->GetWnd(&window)) || window == nullptr) {
+    return false;
+  }
+  constexpr wchar_t kPrefix[] = L"Chrome_";
+  wchar_t name[64] = {};
+  return ::GetClassNameW(window, name, static_cast<int>(std::size(name))) > 0 &&
+         ::wcsncmp(name, kPrefix, std::size(kPrefix) - 1) == 0;
+}
 
 bool OnUpdateOnOffModeAsync(TipTextService* text_service, ITfContext* context,
                             bool open) {
@@ -872,6 +923,27 @@ bool TipEditSession::OnOutputReceivedAsync(TipTextService* text_service,
 bool TipEditSession::OnLayoutChangedAsync(TipTextService* text_service,
                                           ITfContext* context) {
   return OnLayoutChangedAsyncImpl(text_service, context);
+}
+
+void TipEditSession::OnLeaveDocument(TipTextService* text_service,
+                                     ITfDocumentMgr* document_manager) {
+  if (text_service == nullptr || document_manager == nullptr) return;
+  wil::com_ptr_nothrow<ITfContext> context;
+  if (FAILED(document_manager->GetTop(&context)) || !context) return;
+  TipPrivateContext* private_context =
+      text_service->GetPrivateContext(context.get());
+  if (private_context == nullptr ||
+      !private_context->last_output().has_preedit() ||
+      !IsChromiumWindow(context.get())) {
+    return;
+  }
+  TipUiHandler::OnFocusChange(text_service, nullptr);
+  auto edit_session =
+      MakeComPtr<EndLeftCompositionEditSessionImpl>(text_service, context);
+  HRESULT edit_session_result = S_OK;
+  context->RequestEditSession(text_service->GetClientID(), edit_session.get(),
+                              TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
+                              &edit_session_result);
 }
 
 bool TipEditSession::OnSetFocusAsync(TipTextService* text_service,

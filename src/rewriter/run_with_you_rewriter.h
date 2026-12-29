@@ -66,6 +66,7 @@ class RunWithYouRewriter final : public RewriterInterface {
   // Remembers what was committed (per application).
   void Finish(const ConversionRequest& request,
               const Segments& segments) override;
+  bool Sync() override;
 };
 
 }  // namespace mozc

@@ -71,6 +71,7 @@
 #include "session/monthly_recap.h"
 #include "session/typing_history.h"
 #include "prediction/app_tone.h"
+#include "prediction/continuation_user.h"
 #include "prediction/personal_memory.h"
 #include "session/first_run_welcome.h"
 #include "session/zenz_context_request.h"
@@ -358,6 +359,7 @@ bool SessionHandler::Reload(commands::Command* command) {
   MOZC_VLOG(1) << "Reloading server";
   UpdateSessions(nullptr, /*force=*/true);
   prediction::CheckLearnedFilesAtNextUse();
+  prediction::ContinuationUser::CheckFilesAtNextUse();
   engine_->Reload();
   return true;
 }
@@ -652,6 +654,23 @@ bool SessionHandler::SendKey(commands::Command* command) {
   if (record_typing) {
     typing_before = (*session)->context().composer().GetStringForPreedit();
   }
+  if (command->input().has_context()) {
+    const commands::Context& context = command->input().context();
+    commands::Context field;
+    if (context.has_is_private_input()) {
+      field.set_is_private_input(context.is_private_input());
+    }
+    if (context.has_non_prose_input_field()) {
+      field.set_non_prose_input_field(context.non_prose_input_field());
+    }
+    if (context.has_input_field_type()) {
+      field.set_input_field_type(context.input_field_type());
+    }
+    if (context.has_application_exe_name()) {
+      field.set_application_exe_name(context.application_exe_name());
+    }
+    last_field_[id] = std::move(field);
+  }
   (*session)->SendKey(command);
   if (record_typing) {
     ObserveTypingHistory(id, typing_before, **session, *command);
@@ -719,12 +738,20 @@ bool SessionHandler::SendCommand(commands::Command* command) {
   if (record_typing) {
     typing_before = (*session)->context().composer().GetStringForPreedit();
   }
+  FillFieldFromLastKey(id, command->mutable_input());
   (*session)->SendCommand(command);
   if (record_typing) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
   MaybeUpdateConfig(command);
   return true;
+}
+
+void SessionHandler::FillFieldFromLastKey(SessionID id,
+                                          commands::Input* input) const {
+  if (input->has_context()) return;
+  const auto it = last_field_.find(id);
+  if (it != last_field_.end()) *input->mutable_context() = it->second;
 }
 
 // static
@@ -978,6 +1005,7 @@ bool SessionHandler::CreateSession(commands::Command* command) {
 
 bool SessionHandler::DeleteSession(commands::Command* command) {
   typing_history_app_.erase(command->input().id());
+  last_field_.erase(command->input().id());
   DeleteSessionID(command->input().id());
   engine_->Sync();
   return true;

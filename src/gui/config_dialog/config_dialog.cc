@@ -5972,9 +5972,18 @@ void ConfigDialog::ResetToDefaults() {
   const bool was_suppressed = suppress_apply_button_update_;
   suppress_apply_button_update_ = true;
   config::Config defaults = config::ConfigHandler::GetProductDefaultConfig();
+  config::Config current = base_config_;
+  ConvertToProto(&current);
   for (const auto &item : base_config_.user_roman_table_presets()) {
     *defaults.add_user_roman_table_presets() = item;
   }
+  // Switched off, モジレコ and 月末まとめ delete what they kept; and the
+  // applications that must leave no record stay on their list.
+  defaults.set_run_with_you_typing_history(rwy_typing_history_->isChecked());
+  defaults.set_run_with_you_typing_history_minutes(
+      current.run_with_you_typing_history_minutes());
+  defaults.set_run_with_you_typing_history_exclude_apps(
+      current.run_with_you_typing_history_exclude_apps());
   ConvertFromProto(defaults);
   UpdateDependentControls();
   suppress_apply_button_update_ = was_suppressed;

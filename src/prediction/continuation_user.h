@@ -109,6 +109,8 @@ class ContinuationUser {
   // Loads both files when they exist or changed (at most once a minute) and
   // clears the memory when a file was deleted. Writes nothing.
   static void MaybeLoad();
+  // The next MaybeLoad looks at the files at once.
+  static void CheckFilesAtNextUse();
   // Writes changed data (at most every 30 seconds unless `force`).
   static void FlushIfDue(int64_t now, bool force = false);
   // Tests turn the writing off.

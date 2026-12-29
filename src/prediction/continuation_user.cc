@@ -42,6 +42,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/status/status.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
@@ -220,6 +221,24 @@ void WriteFile(absl::string_view name, const std::string& data, Watch* watch) {
     watch->stamp = *stamp;
     watch->loaded = true;
   }
+}
+
+bool FileIsGone(absl::string_view name) {
+  return absl::IsNotFound(FileUtil::FileExists(PathOf(name)));
+}
+
+void ForgetSuppressedLocked(State& s) {
+  s.suppressed.clear();
+  s.dirty_suppress = false;
+  s.suppress_watch.loaded = false;
+}
+
+void ForgetLearnedLocked(State& s) {
+  s.learned.clear();
+  s.chosen_total.clear();
+  s.commits = 0;
+  s.dirty_learned = false;
+  s.learned_watch.loaded = false;
 }
 
 }  // namespace
@@ -435,11 +454,7 @@ void ContinuationUser::MaybeLoad() {
     const std::string path = PathOf(kSuppressFile);
     const auto stamp = FileUtil::GetModificationTime(path);
     if (!stamp.ok()) {
-      if (s.suppress_watch.loaded) {
-        s.suppressed.clear();
-        s.dirty_suppress = false;
-        s.suppress_watch.loaded = false;
-      }
+      if (s.suppress_watch.loaded) ForgetSuppressedLocked(s);
     } else if (!s.suppress_watch.loaded || *stamp != s.suppress_watch.stamp) {
       const auto contents = FileUtil::GetContents(path);
       if (contents.ok()) {
@@ -453,14 +468,8 @@ void ContinuationUser::MaybeLoad() {
     const std::string path = PathOf(kLearnedFile);
     const auto stamp = FileUtil::GetModificationTime(path);
     if (!stamp.ok()) {
-      if (s.learned_watch.loaded) {
-        // The file was deleted: that is the reset.
-        s.learned.clear();
-        s.chosen_total.clear();
-        s.commits = 0;
-        s.dirty_learned = false;
-        s.learned_watch.loaded = false;
-      }
+      // The file was deleted: that is the reset.
+      if (s.learned_watch.loaded) ForgetLearnedLocked(s);
     } else if (!s.learned_watch.loaded || *stamp != s.learned_watch.stamp) {
       const auto contents = FileUtil::GetContents(path);
       if (contents.ok()) {
@@ -473,6 +482,13 @@ void ContinuationUser::MaybeLoad() {
 }
 
 // static
+void ContinuationUser::CheckFilesAtNextUse() {
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mutex);
+  s.last_check = 0;
+}
+
+// static
 void ContinuationUser::FlushIfDue(int64_t now, bool force) {
   State& s = S();
   std::lock_guard<std::mutex> lock(s.mutex);
@@ -482,6 +498,10 @@ void ContinuationUser::FlushIfDue(int64_t now, bool force) {
     return;
   }
   s.last_flush = now;
+  // Deleted in the settings window: what it held must not come back.
+  if (s.learned_watch.loaded && FileIsGone(kLearnedFile)) {
+    ForgetLearnedLocked(s);
+  }
   if (s.dirty_suppress) {
     WriteFile(kSuppressFile, SuppressDataLocked(s), &s.suppress_watch);
     s.dirty_suppress = false;

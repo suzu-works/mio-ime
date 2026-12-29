@@ -1021,7 +1021,7 @@ void TypingHistoryDialog::EditExcluded() {
   layout->setSpacing(12);
   layout->addWidget(MakeLabel(
       QStringLiteral("オンにしたアプリの文字は、モジレコ、コピー棚、月末まとめ"
-                     "に残しません。<br><b>これまでの記録も消えます。</b>"),
+                     "に残しません。<br><b>モジレコのこれまでの記録も消えます。</b>"),
       "", &dialog));
   auto* area = new QScrollArea(&dialog);
   area->setWidgetResizable(true);

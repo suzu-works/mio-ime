@@ -984,6 +984,22 @@ TEST_F(ContinuationDecoderTest, DeleteOperationSuppressesAShownCandidate) {
   EXPECT_TRUE(ContinuationUser::IsSuppressed(top));
 }
 
+// The settings window deletes the file while there is something to write.
+TEST_F(ContinuationDecoderTest, DeletedLearningDoesNotComeBack) {
+  const std::string path = FileUtil::JoinPath(
+      SystemUtil::GetUserProfileDirectory(), "continuation_learned.tsv");
+  ContinuationUser::NoteShown("", {"会議"}, 1'800'000'000);
+  ContinuationUser::NoteCommit({"会議"}, 1'800'000'000);
+  ContinuationUser::FlushIfDue(1'800'000'000, /*force=*/true);
+  ASSERT_TRUE(FileUtil::FileExists(path).ok());
+  ASSERT_TRUE(FileUtil::Unlink(path).ok());
+  ContinuationUser::NoteShown("", {"資料"}, 1'800'000'001);
+  ContinuationUser::NoteCommit({"資料"}, 1'800'000'001);
+  ContinuationUser::FlushIfDue(1'800'000'100, /*force=*/true);
+  EXPECT_FALSE(FileUtil::FileExists(path).ok());
+  EXPECT_EQ(ContinuationUser::LearnedSize(), 0);
+}
+
 TEST_F(ContinuationDecoderTest, ApplicationCanBeTurnedOff) {
   EXPECT_EQ(AppTone::SetUserData("# off\noff\tNotepad.exe\napp\tslack.exe\tcasual\n"),
             2);

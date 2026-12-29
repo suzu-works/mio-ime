@@ -126,5 +126,50 @@ TEST_F(SessionHandlerWindowTest, DeleteALineRightAfterTheStart) {
   TypingHistory::ResetForTest();
 }
 
+// A click elsewhere commits without saying what field it was in: the last key
+// said that it is a private one.
+TEST_F(SessionHandlerWindowTest, AClickInAPrivateFieldIsNotRecorded) {
+  config::Config config = config::ConfigHandler::GetCopiedConfig();
+  config.set_run_with_you_typing_history(true);
+  config.set_run_with_you_typing_history_minutes(60);
+  config::ConfigHandler::SetConfig(config);
+  for (const bool is_private : {true, false}) {
+    TypingHistory::Clear();
+    TypingHistory::FlushForTest();
+    TypingHistory::ResetForTest();
+    handler_ = std::make_unique<SessionHandler>(
+        MockDataEngineFactory::Create().value());
+    commands::Command create;
+    create.mutable_input()->set_type(commands::Input::CREATE_SESSION);
+    ASSERT_TRUE(handler_->EvalCommand(&create));
+    const uint64_t id = create.output().id();
+    commands::Command on;
+    on.mutable_input()->set_id(id);
+    on.mutable_input()->set_type(commands::Input::SEND_KEY);
+    on.mutable_input()->mutable_key()->set_special_key(commands::KeyEvent::ON);
+    ASSERT_TRUE(handler_->EvalCommand(&on));
+    commands::Command key;
+    key.mutable_input()->set_id(id);
+    key.mutable_input()->set_type(commands::Input::SEND_KEY);
+    key.mutable_input()->mutable_key()->set_key_code('a');
+    key.mutable_input()->mutable_context()->set_is_private_input(is_private);
+    ASSERT_TRUE(handler_->EvalCommand(&key));
+    commands::Command click;
+    click.mutable_input()->set_id(id);
+    click.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+    click.mutable_input()->mutable_command()->set_type(
+        commands::SessionCommand::SUBMIT);
+    ASSERT_TRUE(handler_->EvalCommand(&click));
+    ASSERT_EQ(click.output().result().value(), "あ");
+    TypingHistory::FlushForTest();
+    std::string stored;
+    EXPECT_TRUE(TypingHistory::ReadStored(&stored)) << is_private;
+    EXPECT_EQ(stored.find("あ") == std::string::npos, is_private) << stored;
+  }
+  TypingHistory::Clear();
+  TypingHistory::FlushForTest();
+  TypingHistory::ResetForTest();
+}
+
 }  // namespace
 }  // namespace mozc
