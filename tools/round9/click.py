@@ -12,7 +12,7 @@ for mode in ('typing', 'conv', 'live'):
     shutil.rmtree(W / ('profile-' + APP), ignore_errors=True)
     P = Page(APP)
     set_live(mode == 'live')
-    for n in range(1, 16):
+    for n in range(1, 26):
         for name, want in T.items():
             sid = f'{APP}/i/{mode}/{name}#{n}'
             try:
@@ -27,6 +27,8 @@ for mode in ('typing', 'conv', 'live'):
                 say('R', sid, J(dict(ok=s['active'] == want and v == {'i': v.get('i', '')} and bool(v.get('i')), active=s['active'], vals=v,
                                      down=s['downs'] != d0, submit=submits(m), left=left_windows())))
             except Exception as e:
-                say('R', sid, J(dict(error=repr(e)))); time.sleep(1)
+                say('R', sid, J(dict(error=repr(e), health=health(P), left=left_windows()))); shot(f'hang-{VER}-{APP}-{mode}-{n}-{name}', (0, 0, 1200, 900))
+                say('EVENTS', J(events()))
 say('CRASHES after', crashes())
+say('EVENTS', J(events()))
 say('DONE click')

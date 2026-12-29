@@ -13,10 +13,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "click", "rep": "chrome", "args": "chrome"}
-          - {"ver": "old", "suite": "click", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "click", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "click", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "click", "rep": "chrome-1", "args": "chrome"}
+          - {"ver": "old", "suite": "click", "rep": "chrome-2", "args": "chrome"}
+          - {"ver": "old", "suite": "click", "rep": "chrome-3", "args": "chrome"}
+          - {"ver": "old", "suite": "click", "rep": "edge-1", "args": "edge"}
+          - {"ver": "old", "suite": "click", "rep": "edge-2", "args": "edge"}
+          - {"ver": "old", "suite": "click", "rep": "edge-3", "args": "edge"}
+          - {"ver": "new", "suite": "click", "rep": "chrome-1", "args": "chrome"}
+          - {"ver": "new", "suite": "click", "rep": "chrome-2", "args": "chrome"}
+          - {"ver": "new", "suite": "click", "rep": "chrome-3", "args": "chrome"}
+          - {"ver": "new", "suite": "click", "rep": "edge-1", "args": "edge"}
+          - {"ver": "new", "suite": "click", "rep": "edge-2", "args": "edge"}
+          - {"ver": "new", "suite": "click", "rep": "edge-3", "args": "edge"}
     runs-on: windows-2025
     timeout-minutes: 55
     steps:
