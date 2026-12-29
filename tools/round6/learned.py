@@ -1,0 +1,208 @@
+"""Items 5 and 7: teach the three kinds of learning, forget them with the
+buttons of the settings window (no restart), and look again."""
+from lib import *  # noqa
+import lib
+from pywinauto import Desktop
+
+start()
+a = lib.notepad()
+b = lib.other_app()
+NAMES3 = [('アプリごとの選び方', ['app_conversion_memory.tsv']),
+          ('打ち間違いの直し方', ['typo_learned.tsv', 'typo_fix_rejected.tsv']),
+          ('数字の書き方', ['number_style_learned.tsv'])]
+
+
+def files():
+    return {f.name: f.stat().st_size for f in sorted(PROFILE.iterdir()) if f.is_file() and f.suffix not in ('.lock', '.ipc')}
+
+
+def content(name):
+    f = PROFILE / name
+    if not f.exists(): return None
+    return [l.split('\t')[:4] for l in f.read_text('utf-8', 'replace').splitlines() if l and not l.startswith('#')]
+
+
+def show(tag):
+    for _, fs in NAMES3:
+        for n in fs: say('FILE', tag, n, J(content(n)))
+
+
+def pick(app, keys, word, tag, force=False):
+    """Types, presses Space until `word` is shown, Enter."""
+    app.front(); esc(); app.set(); letters(keys); time.sleep(1.3)
+    seen = [app.text()]
+    for n in range(14):
+        if app.text() == word and (n or not force): break
+        tap('space'); time.sleep(0.7); seen.append(app.text())
+    ok = app.text() == word
+    tap('enter'); time.sleep(0.8)
+    say('PICK', tag, keys, word, 'ok' if ok else 'NOT FOUND', J(seen[-6:]) if not ok else len(seen) - 1)
+    esc(); app.set(); time.sleep(0.3)
+    return ok
+
+
+def look(app, keys, tag, spaces=2):
+    """What is shown while typing and after each Space; nothing is committed."""
+    app.front(); esc(); app.set(); letters(keys); time.sleep(1.4)
+    seen = [app.text()]
+    for _ in range(spaces): tap('space'); time.sleep(0.9); seen.append(app.text())
+    esc(); app.set(); time.sleep(0.3)
+    say('LOOK', tag, keys, J(seen))
+    return seen
+
+
+def fix_look(tag):
+    a.front(); esc(); a.set(); letters('arigatougosaimasu'); time.sleep(1.5); t = a.text(); esc(); a.set()
+    say('LOOK', tag, 'arigatougosaimasu', J(t))
+    return t
+
+
+def teach():
+    for i in range(3): pick(b, 'kouenn', '公演', 'B')
+    for i in range(3): pick(a, 'kouenn', '講演', 'A')
+    for i in range(3): pick(a, '3', '３', 'A')
+    for i in range(3): pick(b, '3', '3', 'B', True)
+    # the automatic correction taken back
+    fix_look('fix-before-reject')
+    a.front(); letters('arigatougosaimasu'); time.sleep(1.5); seen = [a.text()]; tap('back'); time.sleep(1.0); seen.append(a.text()); esc(); a.set()
+    say('REJECT arigatou', J(seen))
+    # a slip typed, taken back, then the word
+    a.front()
+    for i in range(2):
+        letters('kousrei'); time.sleep(1.0); esc(); a.set(); time.sleep(0.3)
+        pick(a, 'kousei', '更生', 'A slip')
+    time.sleep(32)
+    pick(b, 'kouenn', '公演', 'B flush')          # writes what waited for 30 seconds
+    pick(b, '3', '3', 'B flush number', True)
+    letters('kousrei'); time.sleep(1.0); esc(); a.set()
+    pick(a, 'kousei', '更生', 'A slip again')
+
+
+def looks(tag):
+    r = dict(app_a=look(a, 'kouenn', tag + ' A'), app_b=look(b, 'kouenn', tag + ' B'),
+             num_a=look(a, '3', tag + ' A', 1), num_b=look(b, '3', tag + ' B', 1),
+             slip=look(a, 'kousrei', tag, 1), fix=fix_look(tag))
+    return r
+
+
+def window(words, timeout=40):
+    end = time.time() + timeout
+    while time.time() < end:
+        for w in Desktop(backend='uia').windows():
+            try:
+                if any(x in w.window_text() for x in words): return w
+            except Exception:
+                pass
+        time.sleep(0.5)
+
+
+def control(w, name, kind=None):
+    for c in w.descendants():
+        try:
+            if c.window_text() == name and (kind is None or c.element_info.control_type == kind): return c
+        except Exception:
+            pass
+
+
+def press(c, wait=1.5):
+    r = c.rectangle(); click((r.left + r.right) // 2, (r.top + r.bottom) // 2); time.sleep(wait)
+
+
+def settings():
+    set_scale(150); time.sleep(3)
+    subprocess.Popen([str(lib.DIR / 'mozc_tool.exe'), '--mode=config_dialog']); time.sleep(7)
+    w = window(['mio の設定']); time.sleep(1)
+    user32.ShowWindow(w.handle, 3); time.sleep(1.5)
+    press(control(w, '学習と履歴', 'CheckBox'))
+    return w
+
+
+def card_picture(w):
+    """The card with the buttons that delete, scrolled into view."""
+    r = w.rectangle(); mouse_move((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+    for _ in range(40): wheel(1)
+    time.sleep(0.3)
+    for _ in range(60):
+        head = control(w, '覚えた内容を消す', 'Text')
+        if head is not None:
+            hr = head.rectangle()
+            if 0 < hr.top < r.top + (r.bottom - r.top) * 0.2: break
+        wheel(1 if head is not None and head.rectangle().top < r.top else -1); time.sleep(0.25)
+    time.sleep(1)
+    buttons = []
+    for c in w.descendants(control_type='Button'):
+        t = c.window_text()
+        if t.endswith('消す') or '出さない' in t or t.endswith('…'):
+            q = c.rectangle(); buttons.append((t, q.left, q.top, q.right, q.bottom))
+    hr = control(w, '覚えた内容を消す', 'Text').rectangle()
+    say('CARD header', (hr.left, hr.top, hr.right, hr.bottom), 'window', (r.left, r.top, r.right, r.bottom), 'screen', screen_size())
+    say('CARD buttons', J([b for b in buttons]))
+    shot(f'card-{VER}', full=True)
+
+
+def close(w):
+    c = control(w, 'キャンセル', 'Button')
+    if c is not None: press(c, 2)
+    if window(['mio の設定'], 2): w.close(); time.sleep(2)
+    set_scale(100); time.sleep(3)
+
+
+def forget(w, name, answer):
+    btn = control(w, f'{name}を消す', 'Button')
+    if btn is None: say('BUTTON', name, 'NOT FOUND'); return False
+    try: btn.iface_scroll_item.ScrollIntoView(); time.sleep(0.8)
+    except Exception as e: say('scroll', e)
+    press(btn, 2)
+    box_button = None
+    for x in Desktop(backend='uia').windows():
+        for scope in (x,):
+            c = control(scope, answer, 'Button')
+            if c is not None: box_button = c; break
+        if box_button: break
+    if box_button is None: say('CONFIRM', name, answer, 'NOT FOUND'); shot(f'confirm-missing', full=True); tap('esc'); return False
+    if name == NAMES3[0][0] and answer == 'やめる': shot(f'confirm-{VER}', full=True)
+    press(box_button, 2.5)
+    return True
+
+
+if VER == 'old':
+    w = settings()
+    for name, _ in NAMES3: say('BUTTON', name, 'present' if control(w, f'{name}を消す', 'Button') else 'absent')
+    card_picture(w); close(w)
+    say('DONE learned')
+    sys.exit()
+
+look(a, 'kouenn', 'fresh A'); look(a, 'kousrei', 'fresh', 1); fix_look('fresh')
+teach()
+show('taught')
+taught = looks('taught')
+fix_look('taught-fix')
+say('FILES all', J(files()))
+w = settings()
+card_picture(w)
+for name, fs in NAMES3:
+    before = files()
+    forget(w, name, 'やめる')
+    say('NO', name, 'kept', all((PROFILE / f).exists() for f in fs if f in before), 'changed', J({k: (before.get(k), v) for k, v in files().items() if before.get(k) != v}))
+    before = files(); had = [f for f in fs if f in before]
+    forget(w, name, '消す')
+    after = files()
+    say('YES', name, 'had', had, 'left', [f for f in fs if f in after], 'other files gone', sorted(set(before) - set(after) - set(fs)))
+close(w)
+show('deleted')
+say('mio processes', ps(f"Get-Process | ? {{ $_.Path -like '{lib.DIR}*' }} | % {{ $_.Name + ' ' + $_.Id + ' ' + $_.StartTime.ToString('T') }}"))
+looks('forgotten')
+show('after-looking')
+# more use, past the 30 seconds between writes: the old rows must not come back
+for i in range(3): pick(a, 'kisha', '記者', 'A after')
+pick(a, '5', '５', 'A after')
+letters('asitta'); time.sleep(1.0); esc(); a.set()
+pick(a, 'asita', '明日', 'A after slip')
+time.sleep(32)
+pick(a, 'kisha', '記者', 'A after flush')
+pick(a, '5', '５', 'A after flush')
+pick(b, 'kisha', '汽車', 'B after flush')
+show('used-again')
+say('FILES all', J(files()))
+say('mio processes', ps(f"Get-Process | ? {{ $_.Path -like '{lib.DIR}*' }} | % {{ $_.Name + ' ' + $_.Id + ' ' + $_.StartTime.ToString('T') }}"))
+say('DONE learned')

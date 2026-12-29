@@ -1,27 +1,37 @@
 name: Chrome select (Windows)
-# Selects words with the mouse, clicks elsewhere and presses keys with the
-# released mio. Records only; nothing is built or published.
+# Sixth round: the released mio (old) and the next build (new), typed and
+# clicked on a test machine. Records only; nothing is built or published.
 on:
   push:
     branches: [wip/chrome-select]
 permissions:
   contents: read
+  actions: read
 jobs:
   run:
+    name: ${{ matrix.suite }} ${{ matrix.ver }} ${{ matrix.rep }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle", actions: "none,henkan,space,eisu,a,kyou"}
-          - {app: chrome, targets: "c", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space,composing", load: "idle", actions: "none,henkan,space,eisu,a,kyou"}
-          - {app: chrome, targets: "t", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,henkan,space,eisu,a,kyou,tab,enter"}
-          - {app: chrome, targets: "i", methods: "drag", modes: "kana", clicks: "other,margin", pre: "henkan,space", load: "idle", actions: "none,henkan,space,eisu,a,kyou,tab,enter"}
+          - {"ver": "old", "suite": "std", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "std", "rep": 2, "args": ""}
+          - {"ver": "old", "suite": "amode", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "modes", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "clipboard", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "learned", "rep": 1, "args": ""}
+          - {"ver": "old", "suite": "chrome", "rep": "t", "args": "chrome t drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
+          - {"ver": "old", "suite": "chrome", "rep": "c", "args": "chrome c drag kana other,margin henkan,space,composing idle none,henkan,space,eisu,a,kyou"}
+          - {"ver": "old", "suite": "chrome", "rep": "i", "args": "chrome i drag kana other,margin henkan,space idle none,henkan,space,eisu,a,kyou,tab,enter"}
+          - {"ver": "old", "suite": "flow", "rep": 1, "args": "chrome t,i,c drag kana other,margin flow idle none"}
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:
-          sparse-checkout: tools/chrome_select
+          sparse-checkout: |
+            tools/chrome_select
+            tools/round6
       - uses: actions/checkout@v6
         with:
           ref: 8f8ae8700b432f831fc3412520afee8062aaf864
@@ -31,15 +41,32 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -q pillow protobuf grpcio-tools pywinauto frida==17.*
-      - name: Get the released installer
+      - name: Get the installer
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          mkdir -p w/pb
-          curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
+          mkdir -p w/pb w/n
+          if [ "${{ matrix.ver }}" = old ]; then
+            curl -fsSL --retry 5 -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi"
+          else
+            gh run download 52431516838 --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
+            mv w/n/*.msi w/x.msi
+          fi
+          cp w/x.msi w/new.msi
           sha256sum w/x.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
-      - name: Select, click, type
+      - name: Type
+        shell: bash
         env:
           PYTHONUTF8: '1'
-        run: python -u tools/chrome_select/sel.py w ${{ matrix.app }} ${{ matrix.targets }} ${{ matrix.methods }} ${{ matrix.modes }} ${{ matrix.clicks }} ${{ matrix.pre }} ${{ matrix.load }} ${{ matrix.actions }}
+          VER: ${{ matrix.ver }}
+          BACK: ${{ matrix.ver == 'old' && '2' || '1' }}
+        run: |
+          case "${{ matrix.suite }}" in
+            std) python -u tools/round6/std/real.py w new-slip ;;
+            amode) python -u tools/round6/amode/real.py w new-quick ;;
+            modes|clipboard|learned) python -u tools/round6/${{ matrix.suite }}.py w ;;
+            chrome|flow) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
+          esac
