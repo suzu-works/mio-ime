@@ -49,9 +49,14 @@ def open_field():
     EH = find(lambda w: w[2] == 'Chrome_WidgetWin_1' and 'box' in w[1], 40)[0]; time.sleep(4)
     place(EH, 60, 60, 900, 420); focus(EH); time.sleep(1); click(300, 220); time.sleep(1)
     user32.PostMessageW(EH, 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1)); time.sleep(1)
-    put('')
-    for ch in 'tesuto': key(ch)
-    time.sleep(1); say('field works', value()); shot('field'); leave()
+    for n in range(4):       # a new browser starts in A: switch until kana comes out
+        put('')
+        for ch in 'tesuto': key(ch)
+        time.sleep(1); v = value(); say('field', n, v); leave()
+        if v and not re.search('[a-z]', v): break
+        tap('kanji'); time.sleep(0.8)
+    else: raise SystemExit('the field stays in A')
+    shot('field')
 how = os.environ['AJ']; i0, n0 = map(int, os.environ['SHARD'].split('/'))
 items = json.loads((W / 'aj.json').read_text('utf-8'))
 T = {}
@@ -85,6 +90,7 @@ def article():
     h = edge('vert'); p = W / 'box.html'
     p.write_text('<meta charset=utf-8><title>box v</title><style>textarea{writing-mode:vertical-rl;width:800px;height:640px;font-size:26px}</style><textarea autofocus></textarea>', 'utf-8')
     place(h, 60, 20, 900, 740); focus(h); time.sleep(0.5); tap_code(0x74); time.sleep(3); click(400, 400); time.sleep(1)
+    tap('kanji'); time.sleep(0.8)      # its own window: again in A at first
     for ch in 'kijinokousei': key(ch)
     time.sleep(1.5); shot('vert-live'); tap('space'); time.sleep(0.8); tap('space'); time.sleep(1.2); shot('vert-list'); leave()
 open_field()
