@@ -87,9 +87,31 @@ elif PART.startswith('shelfdiag'):
         say('R', tag, J(dict(panel=panel_seen(), handle=S.handle() is not None, procs=procs())))
         S.shot_shelf(tag); S.away(); key(0x1B, 0.3)
 
+    def start_medium(exe):
+        """This process's own token, lowered to medium integrity."""
+        k = ctypes.WinDLL('kernel32', use_last_error=True); adv = ctypes.WinDLL('advapi32', use_last_error=True)
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        t = wintypes.HANDLE(); n = wintypes.HANDLE()
+        adv.OpenProcessToken(wintypes.HANDLE(k.GetCurrentProcess()), 0xF01FF, ctypes.byref(t))
+        adv.DuplicateTokenEx(t, 0x02000000, None, 2, 1, ctypes.byref(n))
+        sid = ctypes.c_void_p(); adv.ConvertStringSidToSidW('S-1-16-8192', ctypes.byref(sid))
+
+        class LABEL(ctypes.Structure): _fields_ = [('sid', ctypes.c_void_p), ('attributes', wintypes.DWORD)]
+        class SI(ctypes.Structure):
+            _fields_ = [('cb', wintypes.DWORD), ('r', wintypes.LPWSTR), ('desktop', wintypes.LPWSTR), ('title', wintypes.LPWSTR),
+                        ('n', wintypes.DWORD * 8), ('show', wintypes.WORD), ('cb2', wintypes.WORD), ('p', ctypes.c_void_p), ('h', wintypes.HANDLE * 3)]
+        class PI(ctypes.Structure): _fields_ = [('hp', wintypes.HANDLE), ('ht', wintypes.HANDLE), ('pid', wintypes.DWORD), ('tid', wintypes.DWORD)]
+        lab = LABEL(sid.value, 0x20)
+        a1 = adv.SetTokenInformation(n, 25, ctypes.byref(lab), ctypes.sizeof(lab) + 12)
+        si = SI(); si.cb = ctypes.sizeof(si); pi = PI()
+        a2 = adv.CreateProcessAsUserW(n, exe, None, None, None, False, 0, None, None, ctypes.byref(si), ctypes.byref(pi))
+        e = ctypes.get_last_error()
+        if not a2: a2 = adv.CreateProcessWithTokenW(n, 0, exe, None, 0, None, None, ctypes.byref(si), ctypes.byref(pi))
+        say('start medium', bool(a1), bool(a2), e)
+
     def medium_notepad():
         before = {w[0] for w in windows()}
-        subprocess.Popen(['runas', '/trustlevel:0x20000', 'notepad.exe'])
+        start_medium(r'C:\Windows\System32\notepad.exe')
         h = find(lambda w: w[2] == 'Notepad' and w[0] not in before, 30)[0]
         place(h, 100, 420, 800, 300); focus(h); e = child_edit(h)
         ten.a = lib.App(h, e, lib.pid_of(h)); ten.a.front(); lib.japanese(h, e)
