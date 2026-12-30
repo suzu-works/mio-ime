@@ -13,8 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "only", "suite": "plain", "rep": "menu", "args": "menu"}
-          - {"ver": "only", "suite": "plain", "rep": "upgrade", "args": "upgrade"}
+          - {"ver": "only", "suite": "plain", "rep": "liveoff-plain", "args": "liveoff-plain"}
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
