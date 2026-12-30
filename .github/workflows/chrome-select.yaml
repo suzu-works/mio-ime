@@ -1,5 +1,5 @@
 name: Chrome select (Windows)
-# Ninth round: the released mio (old) against 1af3534 (new). Records only.
+# Tenth round: standard conversion left on by Caps Lock (266f26b). Records only.
 on:
   push:
     branches: [wip/chrome-select]
@@ -13,20 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "click", "rep": "chrome-1", "args": "chrome"}
-          - {"ver": "old", "suite": "click", "rep": "chrome-2", "args": "chrome"}
-          - {"ver": "old", "suite": "click", "rep": "chrome-3", "args": "chrome"}
-          - {"ver": "old", "suite": "click", "rep": "edge-1", "args": "edge"}
-          - {"ver": "old", "suite": "click", "rep": "edge-2", "args": "edge"}
-          - {"ver": "old", "suite": "click", "rep": "edge-3", "args": "edge"}
-          - {"ver": "new", "suite": "click", "rep": "chrome-1", "args": "chrome"}
-          - {"ver": "new", "suite": "click", "rep": "chrome-2", "args": "chrome"}
-          - {"ver": "new", "suite": "click", "rep": "chrome-3", "args": "chrome"}
-          - {"ver": "new", "suite": "click", "rep": "edge-1", "args": "edge"}
-          - {"ver": "new", "suite": "click", "rep": "edge-2", "args": "edge"}
-          - {"ver": "new", "suite": "click", "rep": "edge-3", "args": "edge"}
+          - {"ver": "only", "suite": "plain", "rep": "capslock", "args": "capslock"}
+          - {"ver": "only", "suite": "plain", "rep": "liveoff", "args": "liveoff"}
+          - {"ver": "only", "suite": "plain", "rep": "menu", "args": "menu"}
     runs-on: windows-2025
-    timeout-minutes: 55
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,10 +26,10 @@ jobs:
             tools/round6
             tools/round7
             tools/round8
-            tools/round9
+            tools/round10
       - uses: actions/checkout@v6
         with:
-          ref: 8f8ae8700b432f831fc3412520afee8062aaf864
+          ref: 266f26b1158bb8963a6194ffbf052caff162ab5c
           path: released
           sparse-checkout: src/protocol
       - uses: actions/setup-python@v6
@@ -55,29 +46,21 @@ jobs:
           old=https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi
           get() { gh run download "$1" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n; mv w/n/*.msi "$2"; }
           case "${{ matrix.ver }}" in
-            old) curl -fsSL --retry 5 -o w/x.msi "$old" ;;
-            new) get 52493093145 w/x.msi ;;
+            only) curl -fsSL --retry 5 -o w/x.msi "$old"; cp w/x.msi w/new.msi ;;
+            old) curl -fsSL --retry 5 -o w/x.msi "$old"; get 52768840451 w/new.msi ;;
+            new) get 52768840451 w/x.msi; cp w/x.msi w/new.msi ;;
           esac
-          cp w/x.msi w/new.msi
-          if [ "${{ matrix.suite }}" = upgrade ]; then get 52493093145 w/new.msi; sha256sum w/new.msi; fi
-          case "${{ matrix.args }}" in
-            electron*) mkdir -p w/el && cp tools/round7/el/* w/el/ && (cd w/el && npm install --no-audit --no-fund electron@38) ;;
-          esac
-          sha256sum w/x.msi
+          sha256sum w/x.msi w/new.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
       - name: Type
         shell: bash
         env:
           PYTHONUTF8: '1'
           VER: ${{ matrix.ver }}
-          BACK: ${{ matrix.ver == 'old' && '2' || '1' }}
+          BACK: '1'
         run: |
           case "${{ matrix.suite }}" in
             std) python -u tools/round6/std/real.py w new-slip ;;
-            amode) python -u tools/round6/amode/real.py w new-quick ;;
-            chrome) python -u tools/round6/chrome.py w ${{ matrix.args }} ;;
-            leave) python -u tools/round7/leave.py w ${{ matrix.args }} ;;
-            notepad|upgrade) python -u tools/round7/${{ matrix.suite }}.py w ;;
-            risk|record9|perf|click) python -u tools/round9/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
+            plain) python -u tools/round10/plain.py w ${{ matrix.args }} ;;
             *) python -u tools/round8/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
           esac
