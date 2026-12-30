@@ -1263,9 +1263,9 @@ TEST_F(ShiftEnterTest, KatakanaModeCommitsKatakana) {
   ExpectCommitted(command, "アイ");
 }
 
-TEST_F(ShiftEnterTest, SameInPlainMode) {
+TEST_F(ShiftEnterTest, SameWithSakiyomiOff) {
   config::Config config = config_;
-  config.set_run_with_you_plain_mode(true);
+  config.set_run_with_you_continuation(false);
   config.set_use_live_conversion(false);
   session_->SetConfig(config);
   commands::Command command;
@@ -1503,39 +1503,7 @@ TEST(TypoFixTest, OnlyObviousSlipsOfCompletePhrases) {
   EXPECT_FALSE(prediction::TypoFix::Find("ありがとうごさいますが", &fix));
 }
 
-// 標準変換: the sessions get a copy with the sakiyomi features off,
-// and the saved settings stay as they were.
-TEST(PlainModeConfigTest, TurnsTheSakiyomiFeaturesOffInACopy) {
-  auto saved = std::make_shared<config::Config>();
-  saved->set_run_with_you_continuation(true);
-  saved->set_use_live_conversion(true);
-  saved->set_use_zenz_live_correction(true);
-  saved->set_use_history_suggest(true);
-  saved->set_use_dictionary_suggest(true);
-  saved->set_run_with_you_typing_history(true);
-
-  std::shared_ptr<const config::Config> off =
-      SessionHandler::PlainModeConfig(saved);
-  EXPECT_EQ(off.get(), saved.get());  // mode off: the same object
-
-  saved->set_run_with_you_plain_mode(true);
-  std::shared_ptr<const config::Config> plain =
-      SessionHandler::PlainModeConfig(saved);
-  ASSERT_NE(plain.get(), saved.get());
-  EXPECT_FALSE(plain->run_with_you_continuation());
-  EXPECT_FALSE(plain->use_live_conversion());
-  EXPECT_FALSE(plain->use_zenz_live_correction());
-  EXPECT_FALSE(plain->use_history_suggest());
-  EXPECT_TRUE(plain->use_dictionary_suggest());
-  EXPECT_TRUE(plain->run_with_you_typing_history());
-  // The saved settings are untouched.
-  EXPECT_TRUE(saved->run_with_you_continuation());
-  EXPECT_TRUE(saved->use_live_conversion());
-  EXPECT_TRUE(saved->use_zenz_live_correction());
-  EXPECT_TRUE(saved->use_history_suggest());
-}
-
-// 英数 (Caps Lock): あ and A only, in 標準変換 too.
+// 英数 (Caps Lock): あ and A only.
 TEST_F(RunWithYouSessionTest, EisuSwitchesBetweenTwoModes) {
   config::Config msime = config_;
   msime.set_session_keymap(config::Config::MSIME);
@@ -1558,19 +1526,15 @@ TEST_F(RunWithYouSessionTest, EisuSwitchesBetweenTwoModes) {
         keymap::PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
   }
 
-  for (const bool plain_mode : {false, true}) {
-    config::Config config = msime;
-    config.set_run_with_you_plain_mode(plain_mode);
-    session_->SetConfig(config);
-    for (const commands::CompositionMode mode :
-         {commands::HALF_ASCII, commands::HIRAGANA, commands::HALF_ASCII,
-          commands::HIRAGANA}) {
-      commands::Command command;
-      ASSERT_TRUE(session_->ToggleAlphanumericMode(&command));
-      EXPECT_TRUE(command.output().consumed());
-      EXPECT_EQ(command.output().mode(), mode);
-      EXPECT_FALSE(command.output().has_config());
-    }
+  session_->SetConfig(msime);
+  for (const commands::CompositionMode mode :
+       {commands::HALF_ASCII, commands::HIRAGANA, commands::HALF_ASCII,
+        commands::HIRAGANA}) {
+    commands::Command command;
+    ASSERT_TRUE(session_->ToggleAlphanumericMode(&command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_EQ(command.output().mode(), mode);
+    EXPECT_FALSE(command.output().has_config());
   }
 }
 

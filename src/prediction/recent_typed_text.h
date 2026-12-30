@@ -34,7 +34,7 @@
 // モジレコ (session/typing_history) publishes here, in RAM, a copy of the
 // newest pieces of text the user committed (typed, not deleted; never
 // masked password text, never apps on its exclusion list, never text from
-// private / incognito / 標準変換 / no-history fields). The converter reads
+// private / incognito / no-history fields). The converter reads
 // it to tell what the user has been writing about:
 //
 //   * every piece of the last 30 minutes, and

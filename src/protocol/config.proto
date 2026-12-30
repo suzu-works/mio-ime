@@ -391,12 +391,7 @@ message Config {
   // in when it is used.
   optional bool run_with_you_copy_shelf_templates = 1114 [default = true];
 
-  // sakiyomi 標準変換: switched from the language bar (the あ / A
-  // menu). While on, the converter works like a plain IME: the sakiyomi
-  // features (the master switch run_with_you_continuation), live conversion,
-  // Zenz and whole past phrases as predictions are off, without changing the
-  // settings above. モジレコ and 月末まとめ keep their own settings.
-  optional bool run_with_you_plain_mode = 1101 [default = false];
+  reserved 1101;  // run_with_you_plain_mode (標準変換), until 1.2.58
   // sakiyomi: at most this many characters before the cursor go to Zenz as
   // left context (the field first, then, with run_with_you_zenz_topic, text
   // typed shortly before in the same application). Fewer when the reading is
@@ -411,9 +406,6 @@ message Config {
   // The same for run_with_you_inline_accept_key: Enter was its default until
   // 1.2.54.
   optional bool run_with_you_inline_key_updated = 1191 [default = false];
-  // Until 1.2.58 Caps Lock could switch run_with_you_plain_mode on, and now it
-  // no longer switches it off. Set once the mode has been ended.
-  optional bool run_with_you_plain_mode_updated = 1192 [default = false];
 
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent

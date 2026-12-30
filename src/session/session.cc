@@ -9393,7 +9393,7 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
 // prediction) and on a 「もしかして」 word (the reading typed before it is
 // committed). The key is consumed, so the application gets no newline. With
 // nothing composed it is not handled here (the keymaps bind nothing to it
-// then, so it goes to the application). Same in 標準変換.
+// then, so it goes to the application).
 bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
   if (!command->input().has_key()) return false;
   const commands::KeyEvent& key = command->input().key();
@@ -10886,10 +10886,6 @@ bool Session::CommitHead(size_t count, commands::Command* command) {
   return true;
 }
 
-// sakiyomi: the 英数 (Caps Lock) and 変換 keys go round three modes:
-// あ (sakiyomi) → A (alphanumeric) → 標準変換 (plain conversion) → あ.
-// The mode itself is the setting run_with_you_plain_mode; the session only
-// asks for it in the output, and SessionHandler saves it.
 // sakiyomi: the 変換 key. The client looks for selected text first (as for
 // Space); only when there is none does it send CYCLE_SAKIYOMI_MODE, which
 // gives あ whatever the mode was.
@@ -13685,7 +13681,7 @@ std::string Session::ZenzTopicFromMemory(
 bool Session::ZenzMayUseRecentTypedText() const {
   const config::Config& config = context_->GetConfig();
   if (!config.run_with_you_continuation() ||
-      !config.run_with_you_zenz_topic() || config.run_with_you_plain_mode() ||
+      !config.run_with_you_zenz_topic() ||
       config.incognito_mode() ||
       config.history_learning_level() == config::Config::NO_HISTORY) {
     return false;

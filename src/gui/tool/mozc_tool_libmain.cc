@@ -379,9 +379,6 @@ int RunMozcTool(int argc, char *argv[]) {
   if (absl::GetFlag(FLAGS_mode) == "small_lm_toggle") {
     return mozc::gui::RunSmallLmToggle();
   }
-  if (absl::GetFlag(FLAGS_mode) == "plain_mode_toggle") {
-    return mozc::gui::RunPlainModeToggle(argc, argv);
-  }
 
   if (absl::GetFlag(FLAGS_mode) == "config_dialog") {
     if (!absl::GetFlag(FLAGS_config_tab).empty()) {

@@ -15,10 +15,10 @@ RUNS = [
     ("same_app_off", "same app, モジレコ off"),
     ("password", "typed in a password field"),
     ("excluded", "typed in an excluded app"),
-    ("plain_feed", "typed in 標準変換"),
-    ("plain_none", "標準変換 probe, nothing before"),
-    ("plain_field", "標準変換 probe, sentence in the field"),
-    ("plain_use", "標準変換 probe after typing"),
+    ("plain_feed", "typed in plain IME"),
+    ("plain_none", "plain IME probe, nothing before"),
+    ("plain_field", "plain IME probe, sentence in the field"),
+    ("plain_use", "plain IME probe after typing"),
 ]
 RESULT_RUNS = ["none", "field", "same_field", "same_app", "other_app", "old",
                "same_app_off"]
@@ -42,7 +42,7 @@ def main():
          "(columns). ok = the wanted word is the first candidate of the first "
          "segment; for a neutral case (no wanted word) the first candidate "
          "must be the one with nothing before. Privacy runs: same = the first "
-         "candidate is the one of its baseline (none, or the 標準変換 probe "
+         "candidate is the one of its baseline (none, or the plain IME probe "
          "with nothing before).\n"]
   for arg in sys.argv[1:]:
     label, path = arg.split("=", 1)

@@ -502,7 +502,7 @@ message SessionCommand {
     // RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE is a client-side callback:
     // selected application text is reconverted; with no selection the client
     // sends CYCLE_SAKIYOMI_MODE, which gives あ. (Until 1.2.58 it went round
-    // あ → A → 標準変換; applications still hold the old client after an
+    // あ → A → 標準変換 (gone); applications still hold the old client after an
     // update, so the names and numbers stay.)
     CYCLE_SAKIYOMI_MODE = 39;
     RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE = 40;

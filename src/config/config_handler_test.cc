@@ -90,7 +90,6 @@ void SetMozkeyProductDefaultsForTesting(Config* config) {
   config->set_use_zenz_live_correction(true);
   config->set_run_with_you_zenz_delay_updated(true);
   config->set_run_with_you_inline_key_updated(true);
-  config->set_run_with_you_plain_mode_updated(true);
   config->set_zenz_live_correction_delay_msec(100);
   config->set_use_zenz_feedback_learning(true);
   config->set_use_zenz_feedback_recording(true);
@@ -1186,24 +1185,6 @@ TEST_F(ConfigHandlerTest, OldGrayTextKeyDefaultIsReplacedOnce) {
   // Chosen later on.
   EXPECT_EQ(stored(Config::INLINE_ACCEPT_ENTER, true),
             Config::INLINE_ACCEPT_ENTER);
-}
-
-// Caps Lock switched it on until 1.2.58 and does not switch it off any more.
-TEST_F(ConfigHandlerTest, PlainModeOfTheOldKeyEndsOnce) {
-  TempDirectory temp_dir = testing::MakeTempDirectoryOrDie();
-  ConfigHandler::SetConfigFileNameForTesting(
-      FileUtil::JoinPath(temp_dir.path(), "mozc_config_test_tmp"));
-  Config input;
-  input.set_run_with_you_plain_mode(true);
-  ConfigHandler::SetConfig(input);
-  Config saved = ConfigHandler::GetCopiedConfig();
-  EXPECT_FALSE(saved.run_with_you_plain_mode());
-  // Chosen later on, from the menu.
-  saved.set_run_with_you_plain_mode(true);
-  ConfigHandler::SetConfig(saved);
-  EXPECT_TRUE(ConfigHandler::GetCopiedConfig().run_with_you_plain_mode());
-  ConfigHandler::Reload();
-  EXPECT_TRUE(ConfigHandler::GetCopiedConfig().run_with_you_plain_mode());
 }
 
 // Strict reading is opt-in. Missing fields must remain OFF, while an explicit

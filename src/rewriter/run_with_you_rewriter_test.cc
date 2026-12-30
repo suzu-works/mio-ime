@@ -292,10 +292,7 @@ TEST_F(RunWithYouRewriterTest, FieldTextChoosesTheHomophoneOfTheTopic) {
   EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公演");
   EXPECT_EQ(convert("来週のセミナーの講師が決まりました。"), "講演");
   EXPECT_EQ(convert("犬と散歩してきた。"), "公園");
-  // 標準変換 and sakiyomi off: the dictionary order.
-  config.set_run_with_you_plain_mode(true);
-  EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公園");
-  config.set_run_with_you_plain_mode(false);
+  // sakiyomi off: the dictionary order.
   config.set_run_with_you_continuation(false);
   EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公園");
 }

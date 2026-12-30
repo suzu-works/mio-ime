@@ -64,15 +64,6 @@ class SessionHandler {
   // Wildcard entry allowing all engine and supplemental-model reload paths.
   static constexpr absl::string_view kAllowAllEngineReloadPaths = "*";
 
-  // sakiyomi 標準変換 (run_with_you_plain_mode, switched from the
-  // language bar): the config the sessions use. When the mode is on, a copy
-  // with everything sakiyomi adds to conversion turned off (the master switch
-  // run_with_you_continuation, live conversion, Zenz, whole past phrases as
-  // predictions); otherwise `config` itself. The saved settings are not
-  // changed, so turning the mode off brings them back as they were.
-  static std::shared_ptr<const config::Config> PlainModeConfig(
-      std::shared_ptr<const config::Config> config);
-
   // sakiyomi typing history (モジレコ): password, private (IS_PRIVATE) and
   // incognito input is kept only as "＊".
   static bool ShouldMaskTypingHistory(
@@ -80,9 +71,8 @@ class SessionHandler {
       commands::Context::InputFieldType field_type);
   // Whether committed text may also be used as topic evidence (what the user
   // writes about, prediction/recent_typed_text.h). Not when it is masked,
-  // with sakiyomi off or in 標準変換, in no-history mode, in number / phone /
+  // with sakiyomi off, in no-history mode, in number / phone /
   // non-prose fields and in applications whose sakiyomi features are off.
-  // |config| is the saved setting (not the 標準変換 copy).
   static bool TypingHistoryTopicOk(const commands::Context& context,
                                    const config::Config* config,
                                    commands::Context::InputFieldType field_type,
@@ -225,11 +215,6 @@ class SessionHandler {
   // std::shared_ptr when implementing shared objects.
   std::shared_ptr<const commands::Request> request_;
   std::shared_ptr<const config::Config> config_;
-  // sakiyomi 標準変換: what the sessions and the engine use. Same
-  // object as config_ unless run_with_you_plain_mode is on; then a copy with
-  // the sakiyomi features off (see PlainModeConfig). config_ stays what the
-  // user saved, so the settings dialog still reads and writes that.
-  std::shared_ptr<const config::Config> session_config_;
   std::shared_ptr<keymap::KeyMapManager> key_map_manager_;
 
   absl::BitGen bitgen_;

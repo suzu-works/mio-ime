@@ -178,26 +178,6 @@ bool ParseDictionaryCostRequest(absl::string_view serialized,
 }
 }  // namespace
 
-std::shared_ptr<const config::Config> SessionHandler::PlainModeConfig(
-    std::shared_ptr<const config::Config> config) {
-  if (config == nullptr || !config->run_with_you_plain_mode()) {
-    return config;
-  }
-  auto plain = std::make_shared<config::Config>(*config);
-  // Everything that sakiyomi adds (next words, gray text, もしかして, typo
-  // fix, rewrites, English candidates, 自分の情報, copy candidates, the Zenz
-  // topic hint) stops with the master switch.
-  plain->set_run_with_you_continuation(false);
-  // Conversion with Space only, as in the IME that comes with Windows: no
-  // live conversion and no Zenz.
-  plain->set_use_live_conversion(false);
-  plain->set_use_zenz_live_correction(false);
-  // Predictions stay for words from the dictionary, but whole phrases typed
-  // before are not offered.
-  plain->set_use_history_suggest(false);
-  return plain;
-}
-
 SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
     : engine_(std::move(engine)) {
   is_available_ = false;
@@ -208,7 +188,6 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
   table_manager_ = std::make_unique<composer::TableManager>();
   request_ = std::make_shared<commands::Request>();
   config_ = config::ConfigHandler::GetSharedConfig();
-  session_config_ = PlainModeConfig(config_);
   key_map_manager_ = std::make_shared<keymap::KeyMapManager>(*config_);
   // Match upstream policy: desktop reload paths are denied by default.
   if constexpr (port::IsAndroid() || port::IsIos()) {
@@ -243,7 +222,7 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
 #ifdef _WIN32
   // The server starts with Windows: Zenz is ready before the first key.
   if (!absl::GetFlag(FLAGS_restricted)) {
-    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+    zenz_warm_up_.Touch(*config_, Clock::GetAbslTime());
   }
 #endif  // _WIN32
 }
@@ -282,11 +261,8 @@ void SessionHandler::UpdateSessions(
                                                             *current_config);
 
   if (is_config_updated) {
-    std::shared_ptr<const config::Config> next_session_config =
-        PlainModeConfig(current_config);
-    engine_->ApplyConfig(*session_config_, *next_session_config);
+    engine_->ApplyConfig(*config_, *current_config);
     config_ = current_config;
-    session_config_ = std::move(next_session_config);
   }
 
   if (request) {
@@ -305,7 +281,7 @@ void SessionHandler::UpdateSessions(
     if (!session) {
       continue;
     }
-    session->SetConfig(session_config_);
+    session->SetConfig(config_);
     session->SetKeyMapManager(key_map_manager_);
     session->SetRequest(request_);
     session->SetTable(table);
@@ -622,7 +598,7 @@ bool SessionHandler::SendKey(commands::Command* command) {
   }
 #ifdef _WIN32
   if ((*session)->context().state() != session::ImeContext::DIRECT) {
-    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+    zenz_warm_up_.Touch(*config_, Clock::GetAbslTime());
   }
 #endif  // _WIN32
   const bool record_typing = ApplyTypingHistoryConfig();
@@ -776,7 +752,6 @@ bool SessionHandler::TypingHistoryTopicOk(
     bool mask) {
   if (mask || config == nullptr) return false;
   if (!config->run_with_you_continuation() ||
-      config->run_with_you_plain_mode() ||
       config->history_learning_level() == config::Config::NO_HISTORY) {
     return false;
   }

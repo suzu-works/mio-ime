@@ -380,11 +380,6 @@ void ApplyMozkeyProductDefaults(Config* config) {
     }
     config->set_run_with_you_inline_key_updated(true);
   }
-  if (!config->run_with_you_plain_mode_updated()) {
-    // Caps Lock used to switch it on, mostly unnoticed, and off again.
-    config->clear_run_with_you_plain_mode();
-    config->set_run_with_you_plain_mode_updated(true);
-  }
   // Set here, so that the settings dialog shows it.
   if (!config->has_zenz_live_correction_delay_msec()) {
     config->set_zenz_live_correction_delay_msec(100);

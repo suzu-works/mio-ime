@@ -2777,10 +2777,10 @@ the lines with the mouse and says what is wrong.
 - Caps Lock (英数) with nothing typed: あ and A only. Until 1.2.58 it went
   あ → A → 標準変換, and since 標準変換 also shows あ, English took two presses
   from there. The 変換 key gives あ whatever the mode was; selected text is
-  still reconverted. 標準変換 stays, from the あ menu only; the keys do
-  not leave it, so one that is on from before is ended once
-  (`run_with_you_plain_mode_updated`). It is saved, and the settings do not show
-  it: live conversion is on there and still does nothing.
+  still reconverted. 標準変換 is gone (the owner, 2026-12-30): it
+  was entered unnoticed, saved, looked like あ, and the settings did not show
+  why live conversion had stopped. A stored one (1101) is not read any more, so
+  an update ends it.
 - The key-table names (CycleSakiyomiMode) and the command numbers stay: saved
   key tables have them, and applications keep the old TIP until they restart.
 - Each application sends the clipboard with its first key, so an old copy
