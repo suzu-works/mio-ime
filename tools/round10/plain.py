@@ -12,21 +12,28 @@ open_notepad()
 say('R', 'installed', J(settings()))
 
 
+def letter():
+    """What one a typed now shows while composing."""
+    ten.a.set(); CALLS.clear(); tap('a'); time.sleep(0.9); r = [shown(), NOW['mode']]; tap('enter'); time.sleep(0.5); esc(); ten.a.set(); time.sleep(0.2)
+    return r
+
+
 def eisu_walk(tag):
     """Ten presses with nothing typed, a letter tried after each."""
     ten.a.front(); esc(); ten.a.set()
-    if NOW['mode'] == 'HALF_ASCII': key(EISU, 0.8)
+    if letter()[0] != 'あ': key(EISU, 0.8)
+    say('R', tag + '-start', J(dict(letter=letter())))
     seq = []
     for i in range(1, 11):
-        key(EISU, 0.8); ten.a.set(); tap('a'); time.sleep(0.8); seq.append(ten.a.text()); tap('enter'); time.sleep(0.5); esc(); ten.a.set(); time.sleep(0.2)
+        key(EISU, 0.8); seq.append(letter()[0])
     say('R', tag + '-eisu10-probed', J(dict(letters=seq, **settings())))
     kyouha(tag + '-after10')
     ten.a.front(); esc(); ten.a.set()
     for i in range(10): key(EISU, 0.35)
     kyouha(tag + '-after10-fast')
-    ten.a.front(); esc(); ten.a.set(); key(EISU, 0.8); ten.a.set(); tap('a'); time.sleep(0.8); one = ten.a.text(); tap('enter'); time.sleep(0.5); esc(); ten.a.set()
-    key(HENKAN, 0.8); tap('a'); time.sleep(0.8); two = ten.a.text(); tap('enter'); time.sleep(0.5); esc(); ten.a.set()
-    key(HENKAN, 0.8); tap('a'); time.sleep(0.8); three = ten.a.text(); tap('enter'); time.sleep(0.5); esc(); ten.a.set()
+    ten.a.front(); esc(); ten.a.set(); key(EISU, 0.8); one = letter()[0]
+    key(HENKAN, 0.8); two = letter()[0]
+    key(HENKAN, 0.8); three = letter()[0]
     say('R', tag + '-henkan', J(dict(after_eisu=one, then_henkan=two, henkan_again=three, **settings())))
 
 
@@ -63,6 +70,27 @@ if PART == 'upgrade':
         ps("Get-Process mozc_server,mozc_renderer,*_broker -ErrorAction SilentlyContinue | Stop-Process -Force"); time.sleep(2)
         subprocess.Popen([lib.BROKER, '--mode=prelaunch_processes']); time.sleep(12)
         open_notepad(); kyouha('server-restarted', True); gray('server-restarted')
+elif PART == 'keys':
+    eisu_walk('fresh')
+elif PART.startswith('shelf'):
+    # the shelf is running, as after signing in, when the update comes
+    S.ensure(); S.copy('card-before-update'); S.away(); time.sleep(3)
+    say('R', 'shelf-before-update', J(dict(handle=S.handle() is not None, procs=procs())))
+    if UP:
+        if PART == 'shelf-closed-app': ten.a.close()
+        upgrade(NEW)
+        if PART == 'shelf-closed-app': open_notepad()
+    time.sleep(5)
+    say('R', 'shelf-after-update', J(dict(handle=S.handle() is not None, procs=procs())))
+    for n in (1, 2, 3):
+        ten.a.front(); items, _ = open_menu()
+        click(*[x for x in items if x[0] == 'コピー棚'][0][1]); seen = []
+        for k in range(6):
+            time.sleep(0.5); seen.append(bool(S.panel()) and bool(user32.IsWindowVisible(S.panel()[0])))
+        say('R', f'shelf-menu#{n}', J(dict(panel=seen, handle=S.handle() is not None, procs=procs(), cards=None)))
+        S.shot_shelf(f'shelf-menu-{PART}-{n}'); S.away(); key(0x1B, 0.3); time.sleep(8)
+    ps("Set-Clipboard -Value 'card-after-update'"); time.sleep(3)
+    say('R', 'shelf-new-copy', J(dict(panel=bool(S.panel()), handle=S.handle() is not None))); S.shot_shelf(f'shelf-newcopy-{PART}')
 elif PART.startswith('liveoff'):
     set_config(use_live_conversion=False, run_with_you_inline_accept_key=2, run_with_you_copy_shelf_seconds=0,
                run_with_you_copy_shelf_click_only=True, run_with_you_copy_shelf_stay_closed=True, run_with_you_typing_history=True,

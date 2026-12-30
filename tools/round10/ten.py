@@ -152,7 +152,7 @@ def press_item(tag, name):
     shot(f'item-{tag}-{len(name)}-{ITEM_NO.get(name, 0)}', (0, 0, 1920, 1080))
     # close what it opened
     for w in windows():
-        if w[0] not in before and w[1]: user32.PostMessageW(w[0], 0x0010, 0, 0)
+        if w[0] not in before and w[1] and not w[2].startswith('Sakiyomi'): user32.PostMessageW(w[0], 0x0010, 0, 0)
     time.sleep(1.5); ps('Get-Process mozc_tool -ErrorAction SilentlyContinue | Stop-Process -Force'); time.sleep(1)
 
 
