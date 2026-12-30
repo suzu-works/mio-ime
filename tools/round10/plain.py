@@ -3,6 +3,7 @@ upgrade: standard conversion from Caps Lock, then the update with Notepad left o
 liveoff / liveoff-plain: settings the person changed, across the update.
 menu: the menu of the installed build."""
 from ten import *  # noqa
+import ten
 PART = sys.argv[2]
 NEW = W / 'new.msi'
 UP = VER == 'old' and NEW.exists()
@@ -13,19 +14,19 @@ say('R', 'installed', J(settings()))
 
 def eisu_walk(tag):
     """Ten presses with nothing typed, a letter tried after each."""
-    a.front(); esc(); a.set()
+    ten.a.front(); esc(); ten.a.set()
     if NOW['mode'] == 'HALF_ASCII': key(EISU, 0.8)
     seq = []
     for i in range(1, 11):
-        key(EISU, 0.8); a.set(); tap('a'); time.sleep(0.8); seq.append(a.text()); tap('enter'); time.sleep(0.5); esc(); a.set(); time.sleep(0.2)
+        key(EISU, 0.8); ten.a.set(); tap('a'); time.sleep(0.8); seq.append(ten.a.text()); tap('enter'); time.sleep(0.5); esc(); ten.a.set(); time.sleep(0.2)
     say('R', tag + '-eisu10-probed', J(dict(letters=seq, **settings())))
     kyouha(tag + '-after10')
-    a.front(); esc(); a.set()
+    ten.a.front(); esc(); ten.a.set()
     for i in range(10): key(EISU, 0.35)
     kyouha(tag + '-after10-fast')
-    a.front(); esc(); a.set(); key(EISU, 0.8); a.set(); tap('a'); time.sleep(0.8); one = a.text(); tap('enter'); time.sleep(0.5); esc(); a.set()
-    key(HENKAN, 0.8); tap('a'); time.sleep(0.8); two = a.text(); tap('enter'); time.sleep(0.5); esc(); a.set()
-    key(HENKAN, 0.8); tap('a'); time.sleep(0.8); three = a.text(); tap('enter'); time.sleep(0.5); esc(); a.set()
+    ten.a.front(); esc(); ten.a.set(); key(EISU, 0.8); ten.a.set(); tap('a'); time.sleep(0.8); one = ten.a.text(); tap('enter'); time.sleep(0.5); esc(); ten.a.set()
+    key(HENKAN, 0.8); tap('a'); time.sleep(0.8); two = ten.a.text(); tap('enter'); time.sleep(0.5); esc(); ten.a.set()
+    key(HENKAN, 0.8); tap('a'); time.sleep(0.8); three = ten.a.text(); tap('enter'); time.sleep(0.5); esc(); ten.a.set()
     say('R', tag + '-henkan', J(dict(after_eisu=one, then_henkan=two, henkan_again=three, **settings())))
 
 
@@ -37,7 +38,7 @@ def all_items(tag):
 
 if PART == 'upgrade':
     teach(); kyouha('before', True); gray('before', True)
-    a.front(); esc(); a.set()
+    ten.a.front(); esc(); ten.a.set()
     key(EISU, 0.9); key(EISU, 0.9)
     kyouha('standard', True); gray('standard', True)
     if UP:
@@ -53,11 +54,11 @@ if PART == 'upgrade':
             say('R', 'old-dll-menu', J(dict(error=repr(e)[:150])))
         all_items('old-dll')
         say('EVENTS', J(events()))
-        a.close(); open_notepad(); kyouha('reopened', True); gray('reopened', True)
+        ten.a.close(); open_notepad(); kyouha('reopened', True); gray('reopened', True)
         eisu_walk('reopened')
         look_menu('new-after-update')
         all_items('after-update')
-        a.close()
+        ten.a.close()
         ipc(cp.Input(type=cp.Input.SHUTDOWN)); time.sleep(3)
         ps("Get-Process mozc_server,mozc_renderer,*_broker -ErrorAction SilentlyContinue | Stop-Process -Force"); time.sleep(2)
         subprocess.Popen([lib.BROKER, '--mode=prelaunch_processes']); time.sleep(12)
@@ -70,14 +71,14 @@ elif PART.startswith('liveoff'):
                candidate_window_font_name='Meiryo', space_character_form=1, run_with_you_number_comma=False)
     teach(); kyouha('liveoff', True)
     if PART == 'liveoff-plain':
-        a.front(); esc(); a.set(); key(EISU, 0.9); key(EISU, 0.9); kyouha('liveoff-standard', True)
+        ten.a.front(); esc(); ten.a.set(); key(EISU, 0.9); key(EISU, 0.9); kyouha('liveoff-standard', True)
 
     def fields():
         c = config_pb2.Config(); c.ParseFromString((PROFILE / 'config1.db').read_bytes())
         return {f.name: str(v) for f, v in c.ListFields()}
     before = fields()
     if UP:
-        a.close(); upgrade(NEW)
+        ten.a.close(); upgrade(NEW)
         subprocess.Popen([lib.BROKER, '--mode=prelaunch_processes']); time.sleep(12)
         open_notepad(); kyouha('liveoff-updated', True); gray('liveoff-updated')
         set_config()     # saved once by the new server

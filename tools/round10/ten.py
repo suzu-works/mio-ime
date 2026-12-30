@@ -5,6 +5,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'round6'
 from lib import *  # noqa
 import lib, hashlib
 from protocol import config_pb2
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'round7'))
+import shelflib as S
 a = None
 u = ctypes.WinDLL('user32', use_last_error=True)
 u.SendMessageW.restype = ctypes.c_void_p; u.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p]
@@ -39,6 +41,14 @@ def disk():
     return d
 
 
+def shown():
+    """What the application was last told to show while typing (WM_GETTEXT leaves it out)."""
+    for d, n, x in reversed(CALLS):
+        if d == 'out' and ('"pre"' in n or '"result"' in n):
+            return json.loads(n).get('pre', '')
+    return ''
+
+
 def ime_windows():
     return [w[2] for w in windows() if w[2].startswith(('Mozc', 'Sakiyomi'))]
 
@@ -46,7 +56,7 @@ def ime_windows():
 def kyouha(tag, picture=False):
     a.front(); esc(); a.set(); CALLS.clear()
     letters('kyouha'); time.sleep(1.4)
-    text = a.text()
+    text = shown()
     cands = ([json.loads(c[1]).get('cands') for c in CALLS if c[0] == 'out' and 'cands' in c[1]] or [None])[-1]
     if picture: shot(f'{tag}', (60, 60, 940, 560))
     say('R', tag, J(dict(kyouha=text, cands=(cands or [])[:5], mode=NOW['mode'], **settings())))
@@ -60,11 +70,11 @@ def teach():
 
 
 def gray(tag, picture=False):
-    a.front(); esc(); a.set()
+    a.front(); esc(); a.set(); CALLS.clear()
     letters('siryou'); time.sleep(1.2); tap('space'); time.sleep(1.8)
-    text = a.text()
-    if picture: shot(f'gray-{tag}', (60, 60, 940, 560))
-    say('R', 'gray-' + tag, J(dict(text=text)))
+    text = shown()
+    shot(f'gray-{tag}', (60, 60, 940, 560))
+    say('R', 'gray-' + tag, J(dict(text=text, field=a.text(), outs=[c[1][:200] for c in CALLS if c[0] == 'out'][-2:])))
     esc(); a.set(); time.sleep(0.3)
     return text
 
@@ -122,10 +132,19 @@ def press_item(tag, name):
     """Press one item and say what came of it."""
     before = {w[0] for w in windows()}; p0 = set(procs()); s0 = settings()
     f = PROFILE / 'config1.db'; h0 = hashlib.sha256(f.read_bytes()).hexdigest()[:12] if f.exists() else None
+    if name == 'コピー棚':
+        S.ensure(); S.copy('card-for-the-menu'); S.away(); time.sleep(3)
+        say('shelf panel before', bool(S.panel()))
     items, _ = open_menu()
     hit = [x for x in items if name in x[0]]
     if not hit: return say('R', f'item-{tag}-{name}', J(dict(missing=True)))
-    click(*hit[0][1]); time.sleep(7)
+    click(*hit[0][1])
+    if name == 'コピー棚':
+        seen = []
+        for k in range(6):
+            time.sleep(0.5); p = S.panel(); seen.append(bool(p) and bool(user32.IsWindowVisible(p[0])))
+        say('shelf panel after', J(seen)); S.shot_shelf(f'item-shelf-{tag}')
+    time.sleep(7)
     new = [(w[2], w[1][:40]) for w in windows() if w[0] not in before and w[1]]
     say('R', f'item-{tag}-{name}', J(dict(windows=new, started=sorted(set(procs()) - p0), before=s0, after=settings(),
                                           file_changed=h0 != (hashlib.sha256(f.read_bytes()).hexdigest()[:12] if f.exists() else None),
