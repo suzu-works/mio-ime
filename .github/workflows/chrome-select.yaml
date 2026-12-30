@@ -13,12 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "plain", "rep": "upgrade", "args": "upgrade"}
-          - {"ver": "old", "suite": "plain", "rep": "shelf", "args": "shelf"}
-          - {"ver": "old", "suite": "plain", "rep": "shelf-closed-app", "args": "shelf-closed-app"}
-          - {"ver": "new", "suite": "plain", "rep": "keys", "args": "keys"}
-          - {"ver": "only", "suite": "plain", "rep": "keys", "args": "keys"}
-          - {"ver": "only", "suite": "plain", "rep": "shelf", "args": "shelf"}
+          - {"ver": "old", "suite": "plain", "rep": "shelfdiag-1", "args": "shelfdiag"}
+          - {"ver": "old", "suite": "plain", "rep": "shelfdiag-2", "args": "shelfdiag"}
+          - {"ver": "only", "suite": "plain", "rep": "shelfdiag", "args": "shelfdiag"}
     runs-on: windows-2025
     timeout-minutes: 40
     steps:

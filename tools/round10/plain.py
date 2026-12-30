@@ -72,6 +72,57 @@ if PART == 'upgrade':
         open_notepad(); kyouha('server-restarted', True); gray('server-restarted')
 elif PART == 'keys':
     eisu_walk('fresh')
+elif PART.startswith('shelfdiag'):
+    # The runner's programs are elevated, and an elevated program never starts
+    # the shelf itself. So: the same again from an ordinary (medium) Notepad.
+    def panel_seen():
+        seen = []
+        for k in range(8):
+            time.sleep(0.5); p = S.panel(); seen.append(bool(p) and bool(user32.IsWindowVisible(p[0])))
+        return seen
+
+    def press_shelf(tag):
+        ten.a.front(); items, _ = open_menu()
+        click(*[x for x in items if x[0] == 'コピー棚'][0][1])
+        say('R', tag, J(dict(panel=panel_seen(), handle=S.handle() is not None, procs=procs())))
+        S.shot_shelf(tag); S.away(); key(0x1B, 0.3)
+
+    def medium_notepad():
+        before = {w[0] for w in windows()}
+        subprocess.Popen(['runas', '/trustlevel:0x20000', 'notepad.exe'])
+        h = find(lambda w: w[2] == 'Notepad' and w[0] not in before, 30)[0]
+        place(h, 100, 420, 800, 300); focus(h); e = child_edit(h)
+        ten.a = lib.App(h, e, lib.pid_of(h)); ten.a.front(); lib.japanese(h, e)
+
+    def integrity(pid):
+        k = ctypes.WinDLL('kernel32'); adv = ctypes.WinDLL('advapi32')
+        k.OpenProcess.restype = wintypes.HANDLE
+        ph = wintypes.HANDLE(k.OpenProcess(0x1000, False, pid)); t = wintypes.HANDLE(); n = wintypes.DWORD()
+        adv.OpenProcessToken(ph, 8, ctypes.byref(t))
+        b = ctypes.create_string_buffer(256); adv.GetTokenInformation(t, 25, b, 256, ctypes.byref(n))
+        sid = ctypes.c_void_p.from_buffer(b).value
+        adv.GetSidSubAuthorityCount.restype = ctypes.POINTER(ctypes.c_ubyte); adv.GetSidSubAuthorityCount.argtypes = [ctypes.c_void_p]
+        adv.GetSidSubAuthority.restype = ctypes.POINTER(wintypes.DWORD); adv.GetSidSubAuthority.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        return hex(adv.GetSidSubAuthority(sid, adv.GetSidSubAuthorityCount(sid)[0] - 1)[0])
+
+    S.ensure(); S.copy('card-before-update'); S.away(); time.sleep(3)
+    say('R', 'before', J(dict(handle=S.handle() is not None, elevated_notepad=integrity(ten.a.pid))))
+    if UP:
+        upgrade(NEW)
+    else:
+        S.stop()
+    time.sleep(5)
+    say('R', 'stopped', J(dict(handle=S.handle() is not None, files=sorted(p.name for p in lib.DIR.glob('mozc_broker*')), procs=procs())))
+    open_notepad()
+    press_shelf('elevated-menu')
+    ten.a.close()
+    medium_notepad()
+    say('R', 'medium', J(dict(integrity=integrity(ten.a.pid), handle=S.handle() is not None)))
+    letters('kyouha'); time.sleep(3); esc()
+    say('R', 'medium-after-typing', J(dict(handle=S.handle() is not None, procs=procs())))
+    if S.handle() is not None:
+        S.stop(); time.sleep(65)
+    press_shelf('medium-menu')
 elif PART.startswith('shelf'):
     # the shelf is running, as after signing in, when the update comes
     S.ensure(); S.copy('card-before-update'); S.away(); time.sleep(3)
