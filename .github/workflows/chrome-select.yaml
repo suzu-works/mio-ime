@@ -1,5 +1,5 @@
 name: Chrome select (Windows)
-# Tenth round: standard conversion left on by Caps Lock (266f26b). Records only.
+# Tenth round: standard conversion left on by Caps Lock (8c96c14). Records only.
 on:
   push:
     branches: [wip/chrome-select]
@@ -13,9 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "only", "suite": "plain", "rep": "capslock", "args": "capslock"}
-          - {"ver": "only", "suite": "plain", "rep": "liveoff", "args": "liveoff"}
           - {"ver": "only", "suite": "plain", "rep": "menu", "args": "menu"}
+          - {"ver": "only", "suite": "plain", "rep": "upgrade", "args": "upgrade"}
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
@@ -29,7 +28,7 @@ jobs:
             tools/round10
       - uses: actions/checkout@v6
         with:
-          ref: 266f26b1158bb8963a6194ffbf052caff162ab5c
+          ref: 8f8ae8700b432f831fc3412520afee8062aaf864
           path: released
           sparse-checkout: src/protocol
       - uses: actions/setup-python@v6
@@ -47,8 +46,8 @@ jobs:
           get() { gh run download "$1" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n; mv w/n/*.msi "$2"; }
           case "${{ matrix.ver }}" in
             only) curl -fsSL --retry 5 -o w/x.msi "$old"; cp w/x.msi w/new.msi ;;
-            old) curl -fsSL --retry 5 -o w/x.msi "$old"; get 52768840451 w/new.msi ;;
-            new) get 52768840451 w/x.msi; cp w/x.msi w/new.msi ;;
+            old) curl -fsSL --retry 5 -o w/x.msi "$old"; get 52769793478 w/new.msi ;;
+            new) get 52769793478 w/x.msi; cp w/x.msi w/new.msi ;;
           esac
           sha256sum w/x.msi w/new.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
@@ -61,6 +60,7 @@ jobs:
         run: |
           case "${{ matrix.suite }}" in
             std) python -u tools/round6/std/real.py w new-slip ;;
+            amode) python -u tools/round6/amode/real.py w new-quick ;;
             plain) python -u tools/round10/plain.py w ${{ matrix.args }} ;;
             *) python -u tools/round8/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
           esac
