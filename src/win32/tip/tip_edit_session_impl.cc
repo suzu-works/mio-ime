@@ -1058,6 +1058,7 @@ HRESULT UpdatePreeditAndComposition(TipTextService* text_service,
                                     ITfContext* context,
                                     TfEditCookie write_cookie,
                                     const Output& output) {
+  TipEditSessionImpl::EndStaleComposition(text_service, context, write_cookie);
   wil::com_ptr_nothrow<ITfComposition> composition =
       TipCompositionUtil::GetComposition(context, write_cookie);
 
@@ -1243,6 +1244,22 @@ HRESULT TipEditSessionImpl::OnEndEdit(TipTextService* text_service,
   return result;
 }
 
+void TipEditSessionImpl::EndStaleComposition(TipTextService* text_service,
+                                             ITfContext* context,
+                                             TfEditCookie write_cookie) {
+  TipPrivateContext* private_context = text_service->GetPrivateContext(context);
+  if (private_context == nullptr || !private_context->has_stale_composition()) {
+    return;
+  }
+  private_context->set_has_stale_composition(false);
+  wil::com_ptr_nothrow<ITfComposition> composition =
+      TipCompositionUtil::GetComposition(context, write_cookie);
+  if (!composition) return;
+  TipCompositionUtil::ClearDisplayAttributes(context, composition.get(),
+                                             write_cookie);
+  composition->EndComposition(write_cookie);
+}
+
 HRESULT TipEditSessionImpl::OnCompositionTerminated(
     TipTextService* text_service, ITfContext* context,
     ITfComposition* composition, TfEditCookie write_cookie) {
@@ -1258,6 +1275,7 @@ HRESULT TipEditSessionImpl::OnCompositionTerminated(
   TipPrivateContext* private_context = text_service->GetPrivateContext(context);
   if (private_context != nullptr) {
     private_context->ClearCompositionWritingDirection();
+    private_context->set_has_stale_composition(false);
   }
 
   // sakiyomi: gray inline-completion text was not typed. The application

@@ -292,10 +292,7 @@ TEST_F(RunWithYouRewriterTest, FieldTextChoosesTheHomophoneOfTheTopic) {
   EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公演");
   EXPECT_EQ(convert("来週のセミナーの講師が決まりました。"), "講演");
   EXPECT_EQ(convert("犬と散歩してきた。"), "公園");
-  // 標準変換 and sakiyomi off: the dictionary order.
-  config.set_run_with_you_plain_mode(true);
-  EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公園");
-  config.set_run_with_you_plain_mode(false);
+  // sakiyomi off: the dictionary order.
   config.set_run_with_you_continuation(false);
   EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公園");
 }
@@ -792,6 +789,22 @@ TEST_F(RunWithYouRewriterTest, RetypedSlipIsLearnedAndShownFirstNextTime) {
               config),
       &again);
   EXPECT_EQ(Values(again)[1], "最初");
+}
+
+// かいぎ taken back once is one time, however often 介護 is committed after it.
+TEST_F(RunWithYouRewriterTest, ASlipTakenBackOnceCountsOnce) {
+  config::Config config;
+  Segments slip = OneSegment("かいぎ", {"会議"});
+  rewriter_.Rewrite(Request(ConversionRequest::SUGGESTION, "notepad.exe", "",
+                            "kaigi", config),
+                    &slip);
+  for (int i = 0; i < 3; ++i) {
+    rewriter_.Finish(Request(ConversionRequest::CONVERSION, "notepad.exe", "",
+                             "kaigo", config),
+                     OneSegment("かいご", {"介護"}));
+  }
+  EXPECT_EQ(TypoLearned::Global().Count("kaigi", "介護"), 1);
+  EXPECT_NE(RunWithYouRewriter::TakeLearnedNotice(), "");
 }
 
 TEST_F(RunWithYouRewriterTest, TypingOnTheWayIsNoSlip) {

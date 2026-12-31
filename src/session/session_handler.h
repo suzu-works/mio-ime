@@ -64,15 +64,6 @@ class SessionHandler {
   // Wildcard entry allowing all engine and supplemental-model reload paths.
   static constexpr absl::string_view kAllowAllEngineReloadPaths = "*";
 
-  // sakiyomi 標準変換 (run_with_you_plain_mode, switched from the
-  // language bar): the config the sessions use. When the mode is on, a copy
-  // with everything sakiyomi adds to conversion turned off (the master switch
-  // run_with_you_continuation, live conversion, Zenz, whole past phrases as
-  // predictions); otherwise `config` itself. The saved settings are not
-  // changed, so turning the mode off brings them back as they were.
-  static std::shared_ptr<const config::Config> PlainModeConfig(
-      std::shared_ptr<const config::Config> config);
-
   // sakiyomi typing history (モジレコ): password, private (IS_PRIVATE) and
   // incognito input is kept only as "＊".
   static bool ShouldMaskTypingHistory(
@@ -80,9 +71,8 @@ class SessionHandler {
       commands::Context::InputFieldType field_type);
   // Whether committed text may also be used as topic evidence (what the user
   // writes about, prediction/recent_typed_text.h). Not when it is masked,
-  // with sakiyomi off or in 標準変換, in no-history mode, in number / phone /
+  // with sakiyomi off, in no-history mode, in number / phone /
   // non-prose fields and in applications whose sakiyomi features are off.
-  // |config| is the saved setting (not the 標準変換 copy).
   static bool TypingHistoryTopicOk(const commands::Context& context,
                                    const config::Config* config,
                                    commands::Context::InputFieldType field_type,
@@ -128,9 +118,6 @@ class SessionHandler {
 
   // Updates the config, if the |command| contains the config.
   void MaybeUpdateConfig(commands::Command* command);
-  // sakiyomi: turns a session's request to switch 標準変換 (the 英数 / 変換
-  // key) into a config update for MaybeUpdateConfig.
-  void ApplyPlainModeRequest(commands::Command* command);
   // sakiyomi: windows that open by themselves (the tour after installing, the
   // notice of the monthly recap): asks the application that sent the key to
   // start them, when it may.
@@ -198,9 +185,15 @@ class SessionHandler {
   // Empty on desktop by default; mobile platforms permit all paths.
   absl::flat_hash_set<std::string> allowed_engine_reload_paths_;
   bool is_available_ = false;
+  // Gives a command without a context (a candidate picked with the mouse, a
+  // click elsewhere) what the last key said about the field.
+  void FillFieldFromLastKey(SessionID id, commands::Input* input) const;
+
   // sakiyomi typing history: the application of each session, as the client
   // last reported it (commands without a context keep the last one).
   absl::flat_hash_map<SessionID, std::string> typing_history_app_;
+  // The kind of field each session was last typed in, without any text.
+  absl::flat_hash_map<SessionID, commands::Context> last_field_;
   uint32_t max_session_size_ = 0;
   absl::Time last_session_empty_time_ = absl::InfinitePast();
   absl::Time last_cleanup_time_ = absl::InfinitePast();
@@ -222,11 +215,6 @@ class SessionHandler {
   // std::shared_ptr when implementing shared objects.
   std::shared_ptr<const commands::Request> request_;
   std::shared_ptr<const config::Config> config_;
-  // sakiyomi 標準変換: what the sessions and the engine use. Same
-  // object as config_ unless run_with_you_plain_mode is on; then a copy with
-  // the sakiyomi features off (see PlainModeConfig). config_ stays what the
-  // user saved, so the settings dialog still reads and writes that.
-  std::shared_ptr<const config::Config> session_config_;
   std::shared_ptr<keymap::KeyMapManager> key_map_manager_;
 
   absl::BitGen bitgen_;

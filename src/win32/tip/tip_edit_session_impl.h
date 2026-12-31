@@ -49,6 +49,12 @@ class TipEditSessionImpl {
   TipEditSessionImpl(const TipEditSessionImpl&) = delete;
   TipEditSessionImpl& operator=(const TipEditSessionImpl&) = delete;
 
+  // Ends a composition that belongs to a text committed without the document
+  // (TipPrivateContext::has_stale_composition). The text stays as it is.
+  static void EndStaleComposition(TipTextService* text_service,
+                                  ITfContext* context,
+                                  TfEditCookie write_cookie);
+
   // A high level logic to handle on-composition-terminated event.
   static HRESULT OnCompositionTerminated(TipTextService* text_service,
                                          ITfContext* context,

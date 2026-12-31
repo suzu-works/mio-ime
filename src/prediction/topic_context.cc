@@ -348,7 +348,7 @@ absl::string_view TopicContext::FieldTextOf(const ConversionRequest& request) {
 // static
 bool TopicContext::MayUseContext(const ConversionRequest& request) {
   const config::Config& config = request.config();
-  if (!config.run_with_you_continuation() || config.run_with_you_plain_mode()) {
+  if (!config.run_with_you_continuation()) {
     return false;
   }
   if (config.history_learning_level() == config::Config::NO_HISTORY) {

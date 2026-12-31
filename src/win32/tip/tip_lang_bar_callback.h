@@ -63,8 +63,6 @@ class TipLangBarCallback : public IUnknown {
     kTypingHistory = 27,
     // sakiyomi: "はじめに" (a short tour, shown once after installing).
     kWelcome = 28,
-    // sakiyomi: 標準変換 on / off (run_with_you_plain_mode).
-    kPlainMode = 29,
     // sakiyomi: 月末まとめ (the recap window, any time).
     kMonthlyRecap = 32,
 

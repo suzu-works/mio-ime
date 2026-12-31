@@ -28,7 +28,7 @@
 #include <cstddef>
 
 // The small window at the bottom right of the screen: the update, the recap of
-// last month, 標準変換. A heading, a line or two, a progress line, buttons.
+// last month. A heading, a line or two, a progress line, buttons.
 
 #ifndef MOZC_GUI_CONFIG_DIALOG_NOTICE_H_
 #define MOZC_GUI_CONFIG_DIALOG_NOTICE_H_

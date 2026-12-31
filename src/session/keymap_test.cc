@@ -1459,7 +1459,7 @@ TEST_F(KeyMapTest, Reconvert) {
     EXPECT_TRUE(manager.GetCommandDirect(key_event, &direct_command));
     EXPECT_EQ(direct_command, DirectInputState::RECONVERT);
     // sakiyomi: selected text is reconverted (the client checks); with
-    // nothing selected the key goes on to the next mode.
+    // nothing selected the key gives あ.
     EXPECT_TRUE(
         manager.GetCommandPrecomposition(key_event, &precomposition_command));
     EXPECT_EQ(precomposition_command,

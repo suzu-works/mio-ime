@@ -463,7 +463,7 @@ class Evaluator {
  public:
   Evaluator(std::string config_name, std::string pass)
       : config_name_(std::move(config_name)), pass_(std::move(pass)) {
-    // "zenz+nolive": live conversion off. "zenz+plain": 標準変換.
+    // "zenz+nolive": live conversion off. "zenz+plain": as a plain IME.
     if (const size_t plus = config_name_.find('+');
         plus != std::string::npos) {
       no_live_ = absl::StrContains(config_name_.substr(plus), "+nolive");
@@ -567,15 +567,16 @@ class Evaluator {
     config.set_run_with_you_continuation(on);
     config.set_run_with_you_inline_completion(config_name_ != "cont" && on);
     if (plain_mode_) {
-      // 標準変換, as SessionHandler sets it up from the language bar.
-      config.set_run_with_you_plain_mode(true);
+      // As the IME that comes with Windows: conversion with Space only.
+      config.set_run_with_you_continuation(false);
+      config.set_use_live_conversion(false);
+      config.set_use_zenz_live_correction(false);
+      config.set_use_history_suggest(false);
       request.set_zero_query_suggestion(false);
     }
     saved_config_ = config;
     session_->SetRequest(request);
-    session_->SetConfig(
-        *SessionHandler::PlainModeConfig(
-            std::make_shared<const config::Config>(config)));
+    session_->SetConfig(config);
     auto table = std::make_shared<composer::Table>();
     table->InitializeWithRequestAndConfig(request, config);
     session_->SetTable(table);
@@ -1337,8 +1338,8 @@ class Evaluator {
   // Privacy runs (must give the same first candidate as their baseline):
   //   password    typed in a password field          (baseline none)
   //   excluded    typed in an app on モジレコ's list  (baseline none)
-  //   plain_feed  typed in 標準変換                    (baseline none)
-  //   plain_field / plain_use  probe in 標準変換 with the sentence only in
+  //   plain_feed  typed as a plain IME                    (baseline none)
+  //   plain_field / plain_use  probe as a plain IME with the sentence only in
   //               the field / after typing it           (baseline plain_none)
   // The result is the rank of `want` among the candidates of the first
   // segment after Space (a candidate that starts with `want` counts), and
@@ -1601,7 +1602,7 @@ class Evaluator {
           if (run == "old") clock.offset = absl::Minutes(45);
         }
         if (plain_probe || run == "plain_feed") {
-          // A new session for the probe (標準変換 on / off again); the
+          // A new session for the probe (plain IME or not, again); the
           // memories are process-wide and stay.
           plain_mode_ = plain_probe;
           const std::string field = field_text_;
@@ -1851,7 +1852,7 @@ class Evaluator {
   std::string config_name_;
   std::string pass_;
   std::unique_ptr<SessionHandler> handler_;
-  // Context check: feed モジレコ from committed results; 標準変換 sessions.
+  // Context check: feed モジレコ from committed results; plain sessions.
   bool observe_typing_ = false;
   bool plain_mode_ = false;
   bool no_live_ = false;

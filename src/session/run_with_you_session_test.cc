@@ -171,6 +171,23 @@ TEST_F(RunWithYouSessionTest, CandidatesAfterConvertedCommit) {
       << Dump(command.output());
 }
 
+// A click elsewhere ends the composition: no list of next words is left at the
+// old place. The same commit by a key has one (above).
+TEST_F(RunWithYouSessionTest, NoCandidatesAfterTheApplicationEndsComposition) {
+  commands::Command command;
+  Type("sakka-", &command);
+  command.Clear();
+  ASSERT_TRUE(session_->ConvertToFullKatakana(&command));
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+  command.mutable_input()->mutable_command()->set_type(
+      commands::SessionCommand::SUBMIT);
+  ASSERT_TRUE(session_->SendCommand(&command));
+  EXPECT_EQ(command.output().result().value(), "サッカー");
+  EXPECT_FALSE(command.output().has_candidate_window())
+      << Dump(command.output());
+}
+
 // Commit of the visible text while live conversion is still waiting (the
 // direct-commit path used by live conversion): the converter history is
 // empty, so only the just-committed text and the topic can help.
@@ -751,7 +768,7 @@ TEST_F(SpaceDidYouMeanTest, LettersThatAreJapaneseAreConvertedAtOnce) {
     for (const absl::string_view typed : {"gennjou", "hello", "note", "PC"}) {
       Use(live);
       commands::Command command;
-      ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
+      ASSERT_TRUE(session_->ToggleAlphanumericMode(&command));
       ASSERT_EQ(command.output().mode(), commands::HALF_ASCII);
       SendChars(std::string(typed), &command);
       ASSERT_EQ(Preedit(command.output(), true), typed);
@@ -782,6 +799,28 @@ TEST_F(SpaceDidYouMeanTest, EnterCommitsTheWord) {
   EXPECT_EQ(command.output().result().value(), "最初");
   // Accepted: Space shows it from now on, whatever the search says.
   EXPECT_GE(prediction::TypoLearned::Global().Count("saiyop", "最初"), 3);
+}
+
+// What is typed in a private window is written to no file.
+TEST_F(SpaceDidYouMeanTest, NothingIsRememberedInAPrivateField) {
+  Use(/*live=*/false);
+  for (const auto key :
+       {commands::KeyEvent::ENTER, commands::KeyEvent::SPACE}) {
+    commands::Command command;
+    for (const char c : absl::string_view("saiyop")) {
+      command.Clear();
+      command.mutable_input()->set_type(commands::Input::SEND_KEY);
+      command.mutable_input()->mutable_key()->set_key_code(c);
+      command.mutable_input()->mutable_context()->set_is_private_input(true);
+      session_->SendKey(&command);
+    }
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    ASSERT_EQ(Preedit(command.output(), true), "最初")
+        << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(key, &command));
+    EXPECT_EQ(prediction::TypoLearned::Global().Count("saiyop", "最初"), 1);
+    EXPECT_FALSE(prediction::TypoFix::IsRejected({"saiyop", "最初"}));
+  }
 }
 
 TEST_F(SpaceDidYouMeanTest, ComesBeforeTheLiveConversion) {
@@ -1224,9 +1263,9 @@ TEST_F(ShiftEnterTest, KatakanaModeCommitsKatakana) {
   ExpectCommitted(command, "アイ");
 }
 
-TEST_F(ShiftEnterTest, SameInPlainMode) {
+TEST_F(ShiftEnterTest, SameWithSakiyomiOff) {
   config::Config config = config_;
-  config.set_run_with_you_plain_mode(true);
+  config.set_run_with_you_continuation(false);
   config.set_use_live_conversion(false);
   session_->SetConfig(config);
   commands::Command command;
@@ -1464,40 +1503,8 @@ TEST(TypoFixTest, OnlyObviousSlipsOfCompletePhrases) {
   EXPECT_FALSE(prediction::TypoFix::Find("ありがとうごさいますが", &fix));
 }
 
-// 標準変換: the sessions get a copy with the sakiyomi features off,
-// and the saved settings stay as they were.
-TEST(PlainModeConfigTest, TurnsTheSakiyomiFeaturesOffInACopy) {
-  auto saved = std::make_shared<config::Config>();
-  saved->set_run_with_you_continuation(true);
-  saved->set_use_live_conversion(true);
-  saved->set_use_zenz_live_correction(true);
-  saved->set_use_history_suggest(true);
-  saved->set_use_dictionary_suggest(true);
-  saved->set_run_with_you_typing_history(true);
-
-  std::shared_ptr<const config::Config> off =
-      SessionHandler::PlainModeConfig(saved);
-  EXPECT_EQ(off.get(), saved.get());  // mode off: the same object
-
-  saved->set_run_with_you_plain_mode(true);
-  std::shared_ptr<const config::Config> plain =
-      SessionHandler::PlainModeConfig(saved);
-  ASSERT_NE(plain.get(), saved.get());
-  EXPECT_FALSE(plain->run_with_you_continuation());
-  EXPECT_FALSE(plain->use_live_conversion());
-  EXPECT_FALSE(plain->use_zenz_live_correction());
-  EXPECT_FALSE(plain->use_history_suggest());
-  EXPECT_TRUE(plain->use_dictionary_suggest());
-  EXPECT_TRUE(plain->run_with_you_typing_history());
-  // The saved settings are untouched.
-  EXPECT_TRUE(saved->run_with_you_continuation());
-  EXPECT_TRUE(saved->use_live_conversion());
-  EXPECT_TRUE(saved->use_zenz_live_correction());
-  EXPECT_TRUE(saved->use_history_suggest());
-}
-
-// 英数 (Caps Lock) and 変換 keys: あ → A → 標準変換 → あ.
-TEST_F(RunWithYouSessionTest, EisuAndHenkanGoRoundThreeModes) {
+// 英数 (Caps Lock): あ and A only.
+TEST_F(RunWithYouSessionTest, EisuSwitchesBetweenTwoModes) {
   config::Config msime = config_;
   msime.set_session_keymap(config::Config::MSIME);
   const keymap::KeyMapManager manager(msime);
@@ -1506,7 +1513,7 @@ TEST_F(RunWithYouSessionTest, EisuAndHenkanGoRoundThreeModes) {
     ASSERT_TRUE(KeyParser::ParseKey("Eisu", &event));
     keymap::PrecompositionState::Commands found;
     ASSERT_TRUE(manager.GetCommandPrecomposition(event, &found));
-    EXPECT_EQ(found, keymap::PrecompositionState::CYCLE_SAKIYOMI_MODE);
+    EXPECT_EQ(found, keymap::PrecompositionState::TOGGLE_ALPHANUMERIC_MODE);
   }
   {
     // 変換 reconverts selected text first (the client checks), as before.
@@ -1519,31 +1526,16 @@ TEST_F(RunWithYouSessionTest, EisuAndHenkanGoRoundThreeModes) {
         keymap::PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
   }
 
-  commands::Command command;
-  // あ → A: only the input mode.
-  ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
-  EXPECT_TRUE(command.output().consumed());
-  EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
-  EXPECT_FALSE(command.output().has_sakiyomi_plain_mode());
-
-  // A → 標準変換: hiragana again, and the mode is asked for.
-  command.Clear();
-  ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
-  EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
-  ASSERT_TRUE(command.output().has_sakiyomi_plain_mode());
-  EXPECT_TRUE(command.output().sakiyomi_plain_mode());
-  EXPECT_EQ(command.output().notice(), "標準変換にしました");
-
-  // 標準変換 → あ (SessionHandler has saved the mode in the meantime).
-  config::Config plain = config_;
-  plain.set_run_with_you_plain_mode(true);
-  session_->SetConfig(plain);
-  command.Clear();
-  ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
-  EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
-  ASSERT_TRUE(command.output().has_sakiyomi_plain_mode());
-  EXPECT_FALSE(command.output().sakiyomi_plain_mode());
-  EXPECT_EQ(command.output().notice(), "mio に戻しました");
+  session_->SetConfig(msime);
+  for (const commands::CompositionMode mode :
+       {commands::HALF_ASCII, commands::HIRAGANA, commands::HALF_ASCII,
+        commands::HIRAGANA}) {
+    commands::Command command;
+    ASSERT_TRUE(session_->ToggleAlphanumericMode(&command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_EQ(command.output().mode(), mode);
+    EXPECT_FALSE(command.output().has_config());
+  }
 }
 
 // 変換 key: the mode does not change until the client has found no selected
@@ -1553,17 +1545,21 @@ TEST_F(RunWithYouSessionTest, HenkanAsksTheClientBeforeChangingTheMode) {
   ASSERT_TRUE(session_->RequestReconvertSelectionOrCycleSakiyomiMode(&command));
   EXPECT_TRUE(command.output().consumed());
   EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
-  EXPECT_FALSE(command.output().has_sakiyomi_plain_mode());
   ASSERT_TRUE(command.output().has_callback());
   EXPECT_EQ(command.output().callback().session_command().type(),
             commands::SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
 
-  command.Clear();
-  command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
-  command.mutable_input()->mutable_command()->set_type(
-      commands::SessionCommand::CYCLE_SAKIYOMI_MODE);
-  ASSERT_TRUE(session_->SendCommand(&command));
-  EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
+  // あ stays あ, and A becomes あ.
+  for (const bool from_ascii : {false, true}) {
+    if (from_ascii) ASSERT_TRUE(session_->ToggleAlphanumericMode(&command));
+    command.Clear();
+    command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+    command.mutable_input()->mutable_command()->set_type(
+        commands::SessionCommand::CYCLE_SAKIYOMI_MODE);
+    ASSERT_TRUE(session_->SendCommand(&command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
+  }
 }
 
 // Space right after the last key, before the live conversion and Zenz.

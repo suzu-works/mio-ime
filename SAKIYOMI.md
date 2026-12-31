@@ -2771,3 +2771,69 @@ the lines with the mouse and says what is wrong.
 - `run_with_you_inline_accept_key` defaults to Tab. A stored Enter was mostly the
   old default written by the settings dialog, so it is replaced once
   (`run_with_you_inline_key_updated`).
+
+## 2026-12-29: two modes on the keys, and forgetting what was learned
+
+- Caps Lock (英数) with nothing typed: あ and A only. Until 1.2.58 it went
+  あ → A → 標準変換, and since 標準変換 also shows あ, English took two presses
+  from there. The 変換 key gives あ whatever the mode was; selected text is
+  still reconverted. 標準変換 is gone (the owner, 2026-12-30): it
+  was entered unnoticed, saved, looked like あ, and the settings did not show
+  why live conversion had stopped. A stored one (1101) is not read any more, so
+  an update ends it.
+- The key-table names (CycleSakiyomiMode) and the command numbers stay: saved
+  key tables have them, and applications keep the old TIP until they restart.
+- Each application sends the clipboard with its first key, so an old copy
+  looked new in the next application. The newest text keeps its time when it
+  comes again.
+- 「覚えた内容を消す」 has アプリごとの選び方, 打ち間違いの直し方 (learned slips
+  and the automatic corrections that were taken back) and 数字の書き方. The
+  window deletes the file and sends Reload, so that the server looks at once;
+  a file that is gone is never written again from memory.
+- Reported: in Chrome, text that was selected showed up as a candidate after a
+  click elsewhere. Reproduced on Windows with 1.2.58 (select, Space, click):
+  the click ends the composition, the TIP sends SUBMIT, and the server answered
+  with next words, which stayed at the old place. SUBMIT now commits without
+  next words. Without Space or 変換 it did not happen in about 4,900 tries.
+
+### Found by reading everything through (same day)
+
+- A command without a context (a candidate picked with the mouse, a click
+  elsewhere) lost what the field was: text of a private window went into
+  モジレコ and 月末まとめ as it was. `SessionHandler::FillFieldFromLastKey`
+  gives such a command the flags and the application of the last key. The
+  もしかして word wrote to its two files from private fields too.
+- A slip taken back once counted again with every later commit of the word
+  (かいぎ → 介護). It counts once.
+- 「続きの言葉の学習を消す」 could be undone by the next write; it is now like
+  the other buttons. `RunWithYouRewriter::Sync` writes what was learned in the
+  last seconds before the server ends.
+- Chromium tells nothing when the page's margin is clicked while something is
+  being typed: `TipEditSession::OnLeaveDocument` ends it, as a click into
+  another field does.
+- 初期値に戻す keeps モジレコ and the list of applications without a record: it
+  used to delete the record although the question says that history stays.
+- コピー棚: copying inside its own boxes makes no card; Shift is let go before
+  まとめて貼る; the button has the size of its own monitor; it does not climb
+  over a taskbar that hides itself; saved pins that could not be read are not
+  written over.
+- Update: the installer's checksum is looked at again right before it runs; a
+  proxy that wants a sign-in (407) no longer stops the other ways.
+- The list of next words after Enter is not shown on Windows (the owner's
+  decision, 2026-12-29). It was meant to be, but the client's SET_REQUEST (every
+  new session) switched it off, and it came back only after the settings were
+  saved. The server no longer asks for it. The gray text after Space and the
+  topic of the text do not depend on it. The code stays (mobile, evaluation).
+- 月末まとめ: when the clock goes back to a finished month, that month goes on
+  from what it had instead of being written over.
+- Chromium refuses every edit session once the focus is on something that takes
+  no text (TSFTextStore::RequestLock), so the text left in a field is then
+  committed on the server alone (CommitLeftTextWithoutDocument) and the old
+  composition is ended before anything new is written.
+- A click in Chromium while something is being typed: the browser keeps the text
+  as it is shown, gray words included, and what the TIP takes out while the
+  browser ends the composition is not looked at. After a live conversion it may
+  not tell at all (1.2.58: the text before the click position was replaced by
+  the next word, 18 of 18). So the TIP commits by itself when the mouse is
+  pressed, before the browser hears of it (`TipEditSession::CommitBeforeClick`,
+  a mouse hook of that thread, only while something is being typed there).

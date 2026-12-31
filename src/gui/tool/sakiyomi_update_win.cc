@@ -238,7 +238,8 @@ bool HttpGetOnce(const std::string& url, const std::wstring& extra_headers,
         *detail = Detail("WinHttpQueryHeaders", ::GetLastError());
       } else if (status != 200) {
         *detail = "HTTP " + std::to_string(status);
-        *failed_before_data = false;
+        // 407: the proxy wants a sign-in; another way may still get through.
+        if (status != 407) *failed_before_data = false;
       } else {
         if (hooks != nullptr && hooks->on_length) {
           DWORD length = 0;
@@ -1322,7 +1323,19 @@ void UpdateWindow::StartInstall() {
   ShowStep(QStringLiteral("更新の準備をしています…"),
        QStringLiteral("次に出る Windows の確認画面で「はい」を押してください。"),
        -1, {}, QString());
-  Work([this]() {
+  Work([this, file = msi_path_, expected = info_.msi_sha256]() {
+    // The file may have waited for hours: look at it again before it gets
+    // administrator rights.
+    std::string actual;
+    if (!expected.empty() &&
+        (!Sha256OfFile(file, &actual) || actual != expected)) {
+      ::DeleteFileW(file.c_str());
+      Done([this, actual, expected]() {
+        OnDownloaded(kDownloadBadChecksum,
+                     "sha256 " + actual + " / expected " + expected, false);
+      });
+      return;
+    }
     const StopReport report = StopSakiyomiProcesses();
     Done([this, report]() { LaunchInstaller(report); });
   });
@@ -1729,45 +1742,6 @@ int RunSmallLmToggle() {
   return 0;
 }
 
-// sakiyomi 標準変換: the language bar item. Switches the setting
-// and says what it did. The other settings are not changed, so the sakiyomi
-// features come back as they were when the mode is turned off.
-int RunPlainModeToggle(int argc, char* argv[]) {
-  std::unique_ptr<mozc::client::ClientInterface> client =
-      mozc::client::ClientFactory::NewClient();
-  mozc::config::Config config;
-  if (!client->CheckVersionOrRestartServer() || !client->GetConfig(&config)) {
-    Say(L"設定を読めませんでした。", MB_ICONWARNING);
-    return 0;
-  }
-  const mozc::config::Config before = config;
-  const bool turn_on = !config.run_with_you_plain_mode();
-  config.set_run_with_you_plain_mode(turn_on);
-  mozc::config::Config committed;
-  const auto result = client->CompareAndSetConfig(before, config, &committed);
-  if (result != mozc::commands::Output::CONFIG_UPDATE_SUCCESS &&
-      result != mozc::commands::Output::CONFIG_UPDATE_UNKNOWN) {
-    Say(L"設定を保存できませんでした。", MB_ICONWARNING);
-    return 0;
-  }
-  // Said in the corner for a moment; nothing has to be pressed.
-  auto app = GuiUtil::InitQt(argc, argv);
-  mio::Notice notice(nullptr, Qt::Tool | Qt::WindowStaysOnTopHint |
-                                  Qt::FramelessWindowHint);
-  notice.setAttribute(Qt::WA_ShowWithoutActivating, true);
-  notice.Show(turn_on ? QStringLiteral("標準変換にしました")
-                      : QStringLiteral("標準変換を終わりました"),
-              turn_on ? QStringLiteral("予測、グレーの文字、文脈に合わせた補正を"
-                                       "止めています。もう一度選ぶと戻ります。")
-                      : QStringLiteral("mio の機能を、前の設定で使います。"),
-              mio::Notice::kNoBar, {});
-  notice.show();
-  notice.PutInCorner();
-  QTimer::singleShot(6000, app.get(), &QApplication::quit);
-  app->exec();
-  return 0;
-}
-
 }  // namespace mozc::gui
 
 #else  // _WIN32
@@ -1777,7 +1751,6 @@ int RunUpdateCheck(int /*argc*/, char* /*argv*/[]) { return 1; }
 int RunUpdateCleanup() { return 1; }
 int RunSmallLmDownload() { return 1; }
 int RunSmallLmToggle() { return 1; }
-int RunPlainModeToggle(int /*argc*/, char* /*argv*/[]) { return 1; }
 }  // namespace mozc::gui
 
 #endif  // _WIN32

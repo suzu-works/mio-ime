@@ -81,6 +81,25 @@ class TipEditSession {
   static bool OnSetFocusAsync(TipTextService* text_service,
                               ITfDocumentMgr* document_manager);
 
+  // Ends what was being typed in |document_manager| when the focus leaves it.
+  // Only for Chromium, which tells nothing when the page's margin is clicked.
+  static void OnLeaveDocument(TipTextService* text_service,
+                              ITfDocumentMgr* document_manager);
+
+  // Whether the application keeps what is being typed, with all that is shown in
+  // it, when the mouse is pressed somewhere, and may not tell. (Chromium)
+  static bool EndsCompositionOnClick(ITfContext* context);
+
+  // Commits what is being typed, as the mouse is pressed in |clicked_window| and
+  // before the application hears of it.
+  static void CommitBeforeClick(TipTextService* text_service,
+                                HWND clicked_window);
+
+  // Called when the focus comes to |document_manager|: nothing of a text that
+  // was left there before may go into what is typed now.
+  static void OnEnterDocument(TipTextService* text_service,
+                              ITfDocumentMgr* document_manager);
+
   // Begins an async edit session to handle on-mode-changed event.
   static bool OnModeChangedAsync(TipTextService* text_service);
   // Begins an async edit session to handle on-open-close-changed event.

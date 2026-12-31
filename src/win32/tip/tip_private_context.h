@@ -71,6 +71,15 @@ class TipPrivateContext {
   const VirtualKey& last_down_key() const;
   VirtualKey* mutable_last_down_key();
 
+  // The focus has left the field and its composition is still to be ended.
+  bool is_leaving() const;
+  void set_is_leaving(bool is_leaving);
+  // The composition of the text store belongs to a text the server has already
+  // committed (the application refused an edit session). Nothing new may be
+  // written into it.
+  bool has_stale_composition() const;
+  void set_has_stale_composition(bool has_stale_composition);
+
   void SetPendingModeIndicatorKey(KeyInformation key);
   void ClearPendingModeIndicatorKey();
   bool IsPendingModeIndicatorKey(KeyInformation key) const;

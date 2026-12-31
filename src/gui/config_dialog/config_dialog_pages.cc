@@ -577,7 +577,8 @@ void ConfigDialog::BuildRecapPage() {
   mio::Card* card = AddCard(rows);
   AddSwitch(card, QStringLiteral("月末まとめを作る"), &rwy_monthly_recap_,
             QStringLiteral("打った文字の数や、よく使った言葉を月ごとに"
-                           "まとめます。文章そのものは残しません。"));
+                           "まとめます。文章そのものは残しません。オフにすると、"
+                           "これまでのまとめも消えます。"));
   // Its data is deleted in the window that shows it.
   auto* open = MakeButton(QStringLiteral("開く…"), card,
                           QStringLiteral("これまでのまとめを開く"));
@@ -752,11 +753,13 @@ void ConfigDialog::BuildConversionPage() {
     return liveConversionCheckBox->isChecked() &&
            zenzLiveCorrectionCheckBox->isChecked();
   };
-  AddSwitch(card, QStringLiteral("カーソルの後ろの文も手がかりにする"),
-            &zenzLiveCorrectionRightContextCheckBox)
-      ->Tip(QStringLiteral("後ろの文を読み取れるアプリで働きます。"));
-  AddSwitch(card, QStringLiteral("絵文字には変えない"),
-            &zenzSuppressEmojiChangesCheckBox);
+  EnableWhen(AddSwitch(card, QStringLiteral("カーソルの後ろの文も手がかりにする"),
+                       &zenzLiveCorrectionRightContextCheckBox)
+                 ->Tip(QStringLiteral("後ろの文を読み取れるアプリで働きます。")),
+             corrects);
+  EnableWhen(AddSwitch(card, QStringLiteral("絵文字には変えない"),
+                       &zenzSuppressEmojiChangesCheckBox),
+             corrects);
   mio::Card* more = card->AddMore(QStringLiteral("補正の細かい設定"), QString());
   EnableWhen(AddNumber(more, QStringLiteral("補正を始める文字数"),
                        &zenzLiveCorrectionMinKeyLengthSpinBox, 2, 20, 1,
@@ -780,8 +783,9 @@ void ConfigDialog::BuildConversionPage() {
   EnableWhen(AddNumber(more, QStringLiteral("カーソルの後ろの文を読む長さ"),
                        &zenzLiveCorrectionRightContextLengthSpinBox, 0, 128, 1,
                        " 文字", "読まない"),
-             [this]() {
-               return zenzLiveCorrectionRightContextCheckBox->isChecked();
+             [this, corrects]() {
+               return corrects() &&
+                      zenzLiveCorrectionRightContextCheckBox->isChecked();
              });
   AddSwitch(more, QStringLiteral("読みが変わる補正を使わない"),
             &zenzStrictReadingPreservationCheckBox)
@@ -970,22 +974,39 @@ void ConfigDialog::BuildLearningPage() {
           [this]() { ClearUserPrediction(); });
   connect(unused, &QPushButton::clicked, this,
           [this]() { ClearUnusedUserPrediction(); });
-  const auto reset_file = [this](const char* file_name, const QString& question,
-                                 const QString& act) {
+  const auto reset_file = [this](const std::vector<const char*>& file_names,
+                                 const QString& question, const QString& act) {
     if (!mio::Confirm(this, windowTitle(), question,
                       QStringLiteral("元に戻せません。"), act)) {
-      return;
+      return false;
     }
-    FileUtil::UnlinkIfExists(
-        FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(), file_name))
-        .IgnoreError();
+    for (const char* file_name : file_names) {
+      FileUtil::UnlinkIfExists(
+          FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(), file_name))
+          .IgnoreError();
+    }
+    return true;
   };
-  connect(add_delete(QStringLiteral("続きの言葉の学習")), &QPushButton::clicked,
-          this, [reset_file]() {
-            reset_file("continuation_learned.tsv",
-                       QStringLiteral("続きの言葉の学習を消しますか？"),
-                       QStringLiteral("消す"));
-          });
+  // The conversion process forgets them as soon as it is told to look.
+  const auto add_forget = [this, add_delete, reset_file](
+                              const QString& name,
+                              const std::vector<const char*>& files) {
+    connect(add_delete(name), &QPushButton::clicked, this,
+            [this, name, files, reset_file]() {
+              if (!reset_file(files, QStringLiteral("%1を消しますか？").arg(name),
+                              QStringLiteral("消す"))) {
+                return;
+              }
+              client_->CheckVersionOrRestartServer();
+              client_->Reload();
+            });
+  };
+  add_forget(QStringLiteral("続きの言葉の学習"), {"continuation_learned.tsv"});
+  add_forget(QStringLiteral("アプリごとの選び方"),
+             {"app_conversion_memory.tsv"});
+  add_forget(QStringLiteral("打ち間違いの直し方"),
+             {"typo_learned.tsv", "typo_fix_rejected.tsv"});
+  add_forget(QStringLiteral("数字の書き方"), {"number_style_learned.tsv"});
   connect(add_delete(QStringLiteral("貼って覚えさせた言い回し")),
           &QPushButton::clicked, this, [this]() { ClearPastedPhrases(); });
   // Words hidden before 「この候補を出さない」 was taken out stay hidden until
@@ -996,10 +1017,14 @@ void ConfigDialog::BuildLearningPage() {
           .ok()) {
     auto* bring_back = MakeButton(QStringLiteral("元に戻す…"), card);
     AddButton(card, QStringLiteral("続きに出さないと決めた言葉"), bring_back);
-    connect(bring_back, &QPushButton::clicked, this, [reset_file]() {
-      reset_file("continuation_suppress.tsv",
-                 QStringLiteral("出さないと決めた言葉を、また出しますか？"),
-                 QStringLiteral("また出す"));
+    connect(bring_back, &QPushButton::clicked, this, [this, reset_file]() {
+      if (!reset_file({"continuation_suppress.tsv"},
+                      QStringLiteral("出さないと決めた言葉を、また出しますか？"),
+                      QStringLiteral("また出す"))) {
+        return;
+      }
+      client_->CheckVersionOrRestartServer();
+      client_->Reload();
     });
   }
 }

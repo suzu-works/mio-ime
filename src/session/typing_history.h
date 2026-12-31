@@ -38,7 +38,7 @@ struct TypingHistoryEntry {
   std::string app;       // executable name, e.g. "notepad.exe" (may be empty)
   std::string text;      // UTF-8; "＊..." for masked input
   // In memory only (never written to the file): text that must not be used
-  // as topic evidence (標準変換, no-history, number / phone fields, apps
+  // as topic evidence (no-history, number / phone fields, apps
   // whose sakiyomi features are off). See prediction/recent_typed_text.h.
   bool no_topic = false;
 

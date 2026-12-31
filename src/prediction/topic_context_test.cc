@@ -265,7 +265,7 @@ TEST(TopicContextTest, PrivacyRulesStopTheNewContext) {
     priv.set_is_private_input(true);
     EXPECT_FALSE(TopicContext::MayUseContext(MakeRequest(config, priv)));
   }
-  // Incognito, no history, sakiyomi off, 標準変換.
+  // Incognito, no history, sakiyomi off.
   {
     config::Config c = config;
     c.set_incognito_mode(true);
@@ -279,11 +279,6 @@ TEST(TopicContextTest, PrivacyRulesStopTheNewContext) {
   {
     config::Config c = config;
     c.set_run_with_you_continuation(false);
-    EXPECT_FALSE(TopicContext::MayUseContext(MakeRequest(c, context)));
-  }
-  {
-    config::Config c = config;
-    c.set_run_with_you_plain_mode(true);
     EXPECT_FALSE(TopicContext::MayUseContext(MakeRequest(c, context)));
   }
   // An application on モジレコ's exclusion list.

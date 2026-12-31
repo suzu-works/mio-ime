@@ -71,6 +71,8 @@
 #include "session/monthly_recap.h"
 #include "session/typing_history.h"
 #include "prediction/app_tone.h"
+#include "prediction/continuation_user.h"
+#include "prediction/personal_memory.h"
 #include "session/first_run_welcome.h"
 #include "session/zenz_context_request.h"
 
@@ -176,26 +178,6 @@ bool ParseDictionaryCostRequest(absl::string_view serialized,
 }
 }  // namespace
 
-std::shared_ptr<const config::Config> SessionHandler::PlainModeConfig(
-    std::shared_ptr<const config::Config> config) {
-  if (config == nullptr || !config->run_with_you_plain_mode()) {
-    return config;
-  }
-  auto plain = std::make_shared<config::Config>(*config);
-  // Everything that sakiyomi adds (next words, gray text, もしかして, typo
-  // fix, rewrites, English candidates, 自分の情報, copy candidates, the Zenz
-  // topic hint) stops with the master switch.
-  plain->set_run_with_you_continuation(false);
-  // Conversion with Space only, as in the IME that comes with Windows: no
-  // live conversion and no Zenz.
-  plain->set_use_live_conversion(false);
-  plain->set_use_zenz_live_correction(false);
-  // Predictions stay for words from the dictionary, but whole phrases typed
-  // before are not offered.
-  plain->set_use_history_suggest(false);
-  return plain;
-}
-
 SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
     : engine_(std::move(engine)) {
   is_available_ = false;
@@ -205,21 +187,7 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
   last_create_session_time_ = absl::InfinitePast();
   table_manager_ = std::make_unique<composer::TableManager>();
   request_ = std::make_shared<commands::Request>();
-#ifdef _WIN32
-  // Run with you: show the "next word" candidates right after a commit on
-  // desktop Windows. To turn this off, remove the line below.
-  {
-    auto request = std::make_shared<commands::Request>();
-    // The setting "run_with_you_continuation" (default on) switches it off
-    // again, so that the IME behaves like plain Mozkey.
-    request->set_zero_query_suggestion(
-        PlainModeConfig(config::ConfigHandler::GetSharedConfig())
-            ->run_with_you_continuation());
-    request_ = std::move(request);
-  }
-#endif
   config_ = config::ConfigHandler::GetSharedConfig();
-  session_config_ = PlainModeConfig(config_);
   key_map_manager_ = std::make_shared<keymap::KeyMapManager>(*config_);
   // Match upstream policy: desktop reload paths are denied by default.
   if constexpr (port::IsAndroid() || port::IsIos()) {
@@ -254,7 +222,7 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
 #ifdef _WIN32
   // The server starts with Windows: Zenz is ready before the first key.
   if (!absl::GetFlag(FLAGS_restricted)) {
-    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+    zenz_warm_up_.Touch(*config_, Clock::GetAbslTime());
   }
 #endif  // _WIN32
 }
@@ -293,22 +261,8 @@ void SessionHandler::UpdateSessions(
                                                             *current_config);
 
   if (is_config_updated) {
-    std::shared_ptr<const config::Config> next_session_config =
-        PlainModeConfig(current_config);
-    engine_->ApplyConfig(*session_config_, *next_session_config);
+    engine_->ApplyConfig(*config_, *current_config);
     config_ = current_config;
-    session_config_ = std::move(next_session_config);
-#ifdef _WIN32
-    // Run with you: follow the "continuation" setting (see the constructor).
-    if (!request &&
-        request_->zero_query_suggestion() !=
-            session_config_->run_with_you_continuation()) {
-      auto updated = std::make_shared<commands::Request>(*request_);
-      updated->set_zero_query_suggestion(
-          session_config_->run_with_you_continuation());
-      request_ = std::move(updated);
-    }
-#endif
   }
 
   if (request) {
@@ -327,7 +281,7 @@ void SessionHandler::UpdateSessions(
     if (!session) {
       continue;
     }
-    session->SetConfig(session_config_);
+    session->SetConfig(config_);
     session->SetKeyMapManager(key_map_manager_);
     session->SetRequest(request_);
     session->SetTable(table);
@@ -356,6 +310,8 @@ bool SessionHandler::Shutdown(commands::Command* command) {
 bool SessionHandler::Reload(commands::Command* command) {
   MOZC_VLOG(1) << "Reloading server";
   UpdateSessions(nullptr, /*force=*/true);
+  prediction::CheckLearnedFilesAtNextUse();
+  prediction::ContinuationUser::CheckFilesAtNextUse();
   engine_->Reload();
   return true;
 }
@@ -633,18 +589,6 @@ void SessionHandler::MaybeUpdateConfig(commands::Command* command) {
   // A persistence failure is not a session failure; the key is not replayed.
 }
 
-void SessionHandler::ApplyPlainModeRequest(commands::Command* command) {
-  if (!command->output().has_sakiyomi_plain_mode() ||
-      command->output().has_config()) {
-    return;
-  }
-  // config_ is the setting the user saved (session_config_ is the plain copy
-  // with sakiyomi's features turned off), so only the mode itself changes.
-  config::Config next = *config_;
-  next.set_run_with_you_plain_mode(command->output().sakiyomi_plain_mode());
-  *command->mutable_output()->mutable_config() = std::move(next);
-}
-
 bool SessionHandler::SendKey(commands::Command* command) {
   const SessionID id = command->input().id();
   std::unique_ptr<session::Session>* session = session_map_->MutableLookup(id);
@@ -654,7 +598,7 @@ bool SessionHandler::SendKey(commands::Command* command) {
   }
 #ifdef _WIN32
   if ((*session)->context().state() != session::ImeContext::DIRECT) {
-    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+    zenz_warm_up_.Touch(*config_, Clock::GetAbslTime());
   }
 #endif  // _WIN32
   const bool record_typing = ApplyTypingHistoryConfig();
@@ -662,11 +606,27 @@ bool SessionHandler::SendKey(commands::Command* command) {
   if (record_typing) {
     typing_before = (*session)->context().composer().GetStringForPreedit();
   }
+  if (command->input().has_context()) {
+    const commands::Context& context = command->input().context();
+    commands::Context field;
+    if (context.has_is_private_input()) {
+      field.set_is_private_input(context.is_private_input());
+    }
+    if (context.has_non_prose_input_field()) {
+      field.set_non_prose_input_field(context.non_prose_input_field());
+    }
+    if (context.has_input_field_type()) {
+      field.set_input_field_type(context.input_field_type());
+    }
+    if (context.has_application_exe_name()) {
+      field.set_application_exe_name(context.application_exe_name());
+    }
+    last_field_[id] = std::move(field);
+  }
   (*session)->SendKey(command);
   if (record_typing) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
-  ApplyPlainModeRequest(command);
   AskToOpenWaitingWindow(command);
   MaybeUpdateConfig(command);
   return true;
@@ -730,13 +690,20 @@ bool SessionHandler::SendCommand(commands::Command* command) {
   if (record_typing) {
     typing_before = (*session)->context().composer().GetStringForPreedit();
   }
+  FillFieldFromLastKey(id, command->mutable_input());
   (*session)->SendCommand(command);
   if (record_typing) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
-  ApplyPlainModeRequest(command);
   MaybeUpdateConfig(command);
   return true;
+}
+
+void SessionHandler::FillFieldFromLastKey(SessionID id,
+                                          commands::Input* input) const {
+  if (input->has_context()) return;
+  const auto it = last_field_.find(id);
+  if (it != last_field_.end()) *input->mutable_context() = it->second;
 }
 
 // static
@@ -785,7 +752,6 @@ bool SessionHandler::TypingHistoryTopicOk(
     bool mask) {
   if (mask || config == nullptr) return false;
   if (!config->run_with_you_continuation() ||
-      config->run_with_you_plain_mode() ||
       config->history_learning_level() == config::Config::NO_HISTORY) {
     return false;
   }
@@ -990,6 +956,7 @@ bool SessionHandler::CreateSession(commands::Command* command) {
 
 bool SessionHandler::DeleteSession(commands::Command* command) {
   typing_history_app_.erase(command->input().id());
+  last_field_.erase(command->input().id());
   DeleteSessionID(command->input().id());
   engine_->Sync();
   return true;

@@ -292,9 +292,6 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
     case TipLangBarCallback::kSmallLm:
       // sakiyomi small AI: switch the setting (download offered first).
       return "small_lm_toggle";
-    case TipLangBarCallback::kPlainMode:
-      // sakiyomi: 標準変換 on / off (says which, in a message box).
-      return "plain_mode_toggle";
     case TipLangBarCallback::kTypingHistory:
       // sakiyomi: what was typed and deleted (only while the setting is on).
       return "typing_history";
@@ -545,6 +542,8 @@ class TipTextServiceImpl
       // unloaded. In such case, we can do nothing safely.
       return S_OK;
     }
+
+    WatchClicks(false);
 
     // Stop advising the ITfThreadFocusSink events.
     UninitThreadFocusSink();
@@ -836,6 +835,10 @@ class TipTextServiceImpl
   STDMETHODIMP OnSetFocus(ITfDocumentMgr* focused,
                           ITfDocumentMgr* previous) override {
     GetThreadContext()->IncrementFocusRevision();
+    if (previous != focused) {
+      TipEditSession::OnLeaveDocument(this, previous);
+      TipEditSession::OnEnterDocument(this, focused);
+    }
     OnDocumentMgrChanged(focused);
     return S_OK;
   }
@@ -884,6 +887,10 @@ class TipTextServiceImpl
   // ITfTextEditSink
   STDMETHODIMP OnEndEdit(ITfContext* context, TfEditCookie edit_cookie,
                          ITfEditRecord* edit_record) override {
+    const TipPrivateContext* private_context = GetPrivateContext(context);
+    WatchClicks(private_context != nullptr &&
+                private_context->last_output().has_preedit() &&
+                TipEditSession::EndsCompositionOnClick(context));
     return TipEditSessionImpl::OnEndEdit(this, context, edit_cookie,
                                          edit_record);
   }
@@ -1043,7 +1050,6 @@ class TipTextServiceImpl
       case TipLangBarCallback::kMyInfo:
       case TipLangBarCallback::kCheckUpdate:
       case TipLangBarCallback::kSmallLm:
-      case TipLangBarCallback::kPlainMode:
       case TipLangBarCallback::kTypingHistory:
       case TipLangBarCallback::kWelcome:
       case TipLangBarCallback::kMonthlyRecap:
@@ -1615,6 +1621,33 @@ class TipTextServiceImpl
     return ::DefWindowProcW(window_handle, message, wparam, lparam);
   }
 
+  // Looks at the mouse of this thread only while something is being typed.
+  void WatchClicks(bool watch) {
+    if (watch == (mouse_hook_ != nullptr)) return;
+    if (watch) {
+      mouse_hook_ = ::SetWindowsHookExW(WH_MOUSE, MouseHookProc, nullptr,
+                                        ::GetCurrentThreadId());
+    } else {
+      ::UnhookWindowsHookEx(mouse_hook_);
+      mouse_hook_ = nullptr;
+    }
+  }
+
+  static LRESULT CALLBACK MouseHookProc(int code, WPARAM wparam,
+                                        LPARAM lparam) {
+    if (code == HC_ACTION &&
+        (wparam == WM_LBUTTONDOWN || wparam == WM_RBUTTONDOWN ||
+         wparam == WM_MBUTTONDOWN) &&
+        !TipDllModule::IsUnloaded()) {
+      if (TipTextServiceImpl* self = Self(); self != nullptr) {
+        const wil::com_ptr_nothrow<TipTextService> keep_alive(self);
+        TipEditSession::CommitBeforeClick(
+            self, reinterpret_cast<const MOUSEHOOKSTRUCT*>(lparam)->hwnd);
+      }
+    }
+    return ::CallNextHookEx(nullptr, code, wparam, lparam);
+  }
+
   bool OnDelayedSessionCommandTimer(UINT_PTR id) {
     auto it = delayed_session_commands_.find(id);
     if (it == delayed_session_commands_.end()) return false;
@@ -1766,6 +1799,7 @@ class TipTextServiceImpl
   HWND task_window_handle_;
   HWND theme_window_handle_;
   HWND renderer_callback_window_handle_;
+  HHOOK mouse_hook_ = nullptr;
 
   struct PendingDelayedSessionCommand {
     commands::SessionCommand command;

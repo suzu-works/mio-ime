@@ -1249,6 +1249,7 @@ mozc_cc_library(
         "//base:clock",
         "//base:file_util",
         "//base:system_util",
+        "@com_google_absl//absl/status",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/time",
     ],
@@ -1268,6 +1269,7 @@ mozc_cc_library(
         "//base:file_util",
         "//base:system_util",
         "//base:util",
+        "@com_google_absl//absl/status",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/time",
     ],
@@ -1279,7 +1281,12 @@ mozc_cc_test(
     srcs = ["personal_memory_test.cc"],
     deps = [
         ":personal_memory",
+        "//base:clock_mock",
+        "//base:file_util",
+        "//base:system_util",
         "//testing:gunit_main",
+        "//testing:mozctest",
+        "@com_google_absl//absl/time",
     ],
 )
 

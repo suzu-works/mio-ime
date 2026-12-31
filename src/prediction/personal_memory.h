@@ -381,6 +381,11 @@ class TypoFix {
 void SetLearnedNotice(absl::string_view text);
 std::string TakeLearnedNotice();
 
+// The learned files (choices per application, slips, number style) are looked
+// at again at their next use, not up to a minute later: the settings window has
+// deleted one of them.
+void CheckLearnedFilesAtNextUse();
+
 }  // namespace mozc::prediction
 
 #endif  // MOZC_PREDICTION_PERSONAL_MEMORY_H_

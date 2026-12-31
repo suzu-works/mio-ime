@@ -37,6 +37,8 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <cwchar>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -180,6 +182,100 @@ class AsyncSetFocusEditSessionImpl final
   wil::com_ptr_nothrow<ITfContext> context_;
   const int32_t focus_revision_;
 };
+
+bool HasThreadFocus(TipTextService* text_service) {
+  BOOL thread_focus = TRUE;
+  return FAILED(text_service->GetThreadManager()->IsThreadFocus(
+             &thread_focus)) ||
+         thread_focus != FALSE;
+}
+
+// Commits what was left in a field, as when the application ends the
+// composition itself. The text stays as the application shows it.
+class EndLeftCompositionEditSessionImpl final
+    : public TipComImplements<ITfEditSession> {
+ public:
+  EndLeftCompositionEditSessionImpl(
+      wil::com_ptr_nothrow<TipTextService> text_service,
+      wil::com_ptr_nothrow<ITfContext> context)
+      : text_service_(std::move(text_service)), context_(std::move(context)) {}
+
+  STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
+    TipPrivateContext* private_context =
+        text_service_->GetPrivateContext(context_.get());
+    if (private_context == nullptr || !private_context->is_leaving()) {
+      return S_OK;
+    }
+    private_context->set_is_leaving(false);
+    if (!private_context->last_output().has_preedit()) {
+      return S_OK;  // The application has ended it meanwhile.
+    }
+    if (!HasThreadFocus(text_service_.get())) {
+      return S_OK;  // Another window: the text is gone on with later.
+    }
+    wil::com_ptr_nothrow<ITfComposition> composition =
+        TipCompositionUtil::GetComposition(context_.get(), write_cookie);
+    const HRESULT result = TipEditSessionImpl::OnCompositionTerminated(
+        text_service_.get(), context_.get(), composition.get(), write_cookie);
+    if (composition) composition->EndComposition(write_cookie);
+    return result;
+  }
+
+ private:
+  wil::com_ptr_nothrow<TipTextService> text_service_;
+  wil::com_ptr_nothrow<ITfContext> context_;
+};
+
+// Ends the composition of a text that was committed without the document.
+class EndStaleCompositionEditSessionImpl final
+    : public TipComImplements<ITfEditSession> {
+ public:
+  EndStaleCompositionEditSessionImpl(
+      wil::com_ptr_nothrow<TipTextService> text_service,
+      wil::com_ptr_nothrow<ITfContext> context)
+      : text_service_(std::move(text_service)), context_(std::move(context)) {}
+
+  STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
+    TipEditSessionImpl::EndStaleComposition(text_service_.get(),
+                                            context_.get(), write_cookie);
+    return S_OK;
+  }
+
+ private:
+  wil::com_ptr_nothrow<TipTextService> text_service_;
+  wil::com_ptr_nothrow<ITfContext> context_;
+};
+
+// Commits what was left in a field on the server alone. Chromium refuses every
+// edit session once the focus is on something that takes no text; the page has
+// kept the text by then, but without this the server would put it in front of
+// what is typed in the next field.
+void CommitLeftTextWithoutDocument(TipPrivateContext* private_context) {
+  private_context->set_is_leaving(false);
+  if (!private_context->last_output().has_preedit()) return;
+  SessionCommand command;
+  command.set_type(SessionCommand::SUBMIT);
+  Output output;
+  if (!private_context->GetClient()->SendCommand(command, &output)) {
+    output.Clear();
+  }
+  *private_context->mutable_last_output() = output;
+  private_context->ClearCompositionWritingDirection();
+  private_context->set_has_stale_composition(true);
+}
+
+bool IsChromiumWindow(ITfContext* context) {
+  wil::com_ptr_nothrow<ITfContextView> view;
+  HWND window = nullptr;
+  if (FAILED(context->GetActiveView(&view)) || !view ||
+      FAILED(view->GetWnd(&window)) || window == nullptr) {
+    return false;
+  }
+  constexpr wchar_t kPrefix[] = L"Chrome_";
+  wchar_t name[64] = {};
+  return ::GetClassNameW(window, name, static_cast<int>(std::size(name))) > 0 &&
+         ::wcsncmp(name, kPrefix, std::size(kPrefix) - 1) == 0;
+}
 
 bool OnUpdateOnOffModeAsync(TipTextService* text_service, ITfContext* context,
                             bool open) {
@@ -354,6 +450,27 @@ class AsyncSessionCommandEditSessionImpl final
   wil::com_ptr_nothrow<TipTextService> text_service_;
   wil::com_ptr_nothrow<ITfContext> context_;
   SessionCommand session_command_;
+};
+
+// Runs |edit_session| only while Cancel() has not been called: it is meant for
+// now, not for when the application has gone on.
+class CancelableEditSessionImpl final
+    : public TipComImplements<ITfEditSession> {
+ public:
+  explicit CancelableEditSessionImpl(
+      wil::com_ptr_nothrow<ITfEditSession> edit_session)
+      : edit_session_(std::move(edit_session)) {}
+
+  STDMETHODIMP DoEditSession(TfEditCookie write_cookie) override {
+    const wil::com_ptr_nothrow<ITfEditSession> edit_session =
+        std::move(edit_session_);
+    return edit_session ? edit_session->DoEditSession(write_cookie) : S_OK;
+  }
+
+  void Cancel() { edit_session_.reset(); }
+
+ private:
+  wil::com_ptr_nothrow<ITfEditSession> edit_session_;
 };
 
 bool OnSessionCommandAsync(TipTextService* text_service, ITfContext* context,
@@ -705,8 +822,7 @@ bool OnOutputReceivedImpl(TipTextService* text_service,
         }
         case SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE: {
           // sakiyomi: the 変換 key. Selected text is reconverted as before;
-          // otherwise the server goes on to the next mode
-          // (あ → A → 標準変換 → あ) and that output is applied.
+          // otherwise the server gives あ and that output is applied.
           const ReconvertSelectionResult result =
               ReconvertSelectionOrKeepFallbackOutput(text_service, context,
                                                       &new_output);
@@ -873,6 +989,101 @@ bool TipEditSession::OnOutputReceivedAsync(TipTextService* text_service,
 bool TipEditSession::OnLayoutChangedAsync(TipTextService* text_service,
                                           ITfContext* context) {
   return OnLayoutChangedAsyncImpl(text_service, context);
+}
+
+void TipEditSession::OnLeaveDocument(TipTextService* text_service,
+                                     ITfDocumentMgr* document_manager) {
+  if (text_service == nullptr || document_manager == nullptr) return;
+  wil::com_ptr_nothrow<ITfContext> context;
+  if (FAILED(document_manager->GetTop(&context)) || !context) return;
+  TipPrivateContext* private_context =
+      text_service->GetPrivateContext(context.get());
+  if (private_context == nullptr ||
+      !private_context->last_output().has_preedit() ||
+      !IsChromiumWindow(context.get())) {
+    return;
+  }
+  TipUiHandler::OnFocusChange(text_service, nullptr);
+  private_context->set_is_leaving(true);
+  auto edit_session =
+      MakeComPtr<EndLeftCompositionEditSessionImpl>(text_service, context);
+  HRESULT edit_session_result = S_OK;
+  const HRESULT result = context->RequestEditSession(
+      text_service->GetClientID(), edit_session.get(),
+      TF_ES_ASYNCDONTCARE | TF_ES_READWRITE, &edit_session_result);
+  // The context may have gone while the session ran.
+  private_context = text_service->GetPrivateContext(context.get());
+  if (private_context == nullptr || !private_context->is_leaving()) return;
+  if (SUCCEEDED(result) && edit_session_result == TF_S_ASYNC) {
+    return;  // Still to come; OnEnterDocument looks after it otherwise.
+  }
+  if (!HasThreadFocus(text_service)) {
+    private_context->set_is_leaving(false);
+    return;
+  }
+  CommitLeftTextWithoutDocument(private_context);
+}
+
+bool TipEditSession::EndsCompositionOnClick(ITfContext* context) {
+  return context != nullptr && IsChromiumWindow(context);
+}
+
+void TipEditSession::CommitBeforeClick(TipTextService* text_service,
+                                       HWND clicked_window) {
+  if (text_service == nullptr || text_service->GetThreadManager() == nullptr) {
+    return;
+  }
+  // A click into another window leaves the text to be gone on with.
+  if (::GetAncestor(clicked_window, GA_ROOT) !=
+      ::GetAncestor(::GetFocus(), GA_ROOT)) {
+    return;
+  }
+  wil::com_ptr_nothrow<ITfDocumentMgr> document_manager;
+  if (FAILED(text_service->GetThreadManager()->GetFocus(&document_manager)) ||
+      !document_manager) {
+    return;
+  }
+  wil::com_ptr_nothrow<ITfContext> context;
+  if (FAILED(document_manager->GetTop(&context)) || !context) return;
+  TipPrivateContext* private_context =
+      text_service->GetPrivateContext(context.get());
+  if (private_context == nullptr ||
+      !private_context->last_output().has_preedit() ||
+      !IsChromiumWindow(context.get())) {
+    return;
+  }
+  SessionCommand command;
+  command.set_type(SessionCommand::SUBMIT);
+  auto edit_session = MakeComPtr<CancelableEditSessionImpl>(
+      MakeComPtr<AsyncSessionCommandEditSessionImpl>(text_service, context,
+                                                     command));
+  HRESULT edit_session_result = S_OK;
+  context->RequestEditSession(text_service->GetClientID(), edit_session.get(),
+                              TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
+                              &edit_session_result);
+  // When it has not run by now, the application ends the text as before.
+  edit_session->Cancel();
+}
+
+void TipEditSession::OnEnterDocument(TipTextService* text_service,
+                                     ITfDocumentMgr* document_manager) {
+  if (text_service == nullptr || document_manager == nullptr) return;
+  wil::com_ptr_nothrow<ITfContext> context;
+  if (FAILED(document_manager->GetTop(&context)) || !context) return;
+  TipPrivateContext* private_context =
+      text_service->GetPrivateContext(context.get());
+  if (private_context == nullptr) return;
+  if (private_context->is_leaving()) {
+    CommitLeftTextWithoutDocument(private_context);
+  }
+  if (!private_context->has_stale_composition()) return;
+  // When this is refused too, the next key ends it before it writes.
+  auto edit_session =
+      MakeComPtr<EndStaleCompositionEditSessionImpl>(text_service, context);
+  HRESULT edit_session_result = S_OK;
+  context->RequestEditSession(text_service->GetClientID(), edit_session.get(),
+                              TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
+                              &edit_session_result);
 }
 
 bool TipEditSession::OnSetFocusAsync(TipTextService* text_service,

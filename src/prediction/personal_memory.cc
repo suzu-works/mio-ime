@@ -43,6 +43,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/status/status.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/match.h"
 #include "absl/strings/string_view.h"
@@ -137,6 +138,12 @@ bool ReadIfChanged(absl::string_view name, Watch* watch, std::string* contents,
   watch->stamp = *stamp;
   watch->loaded = true;
   return true;
+}
+
+// Whether the file is gone although it was read or written before: the user
+// deleted it (the settings window) and what it held must not come back.
+bool DeletedByUser(absl::string_view name, const Watch& watch) {
+  return watch.loaded && absl::IsNotFound(FileUtil::FileExists(PathOf(name)));
 }
 
 void WriteFileAndWatch(absl::string_view name, const std::string& data,
@@ -461,6 +468,11 @@ void AppConversionMemory::FlushIfDue(int64_t now, bool force) {
     return;
   }
   f.last_flush = now;
+  if (DeletedByUser(kAppMemoryFile, f.watch)) {
+    f.watch.loaded = false;
+    g.Clear();
+    return;
+  }
   WriteFileAndWatch(kAppMemoryFile, g.Serialize(), &f.watch);
   std::lock_guard<std::mutex> inner(g.mutex_);
   g.dirty_ = false;
@@ -564,6 +576,9 @@ bool CopyHistory::Add(absl::string_view text, int64_t now) {
   if (!Util::IsValidUtf8(text)) return false;
   std::lock_guard<std::mutex> lock(mutex_);
   if (capacity_ == 0) return false;
+  // Each application reports the clipboard with its first key, so the newest
+  // text comes again without having been copied again: its time stays.
+  if (!items_.empty() && items_.front().text == text) return true;
   for (auto it = items_.begin(); it != items_.end(); ++it) {
     if (it->text == text) {
       items_.erase(it);
@@ -992,6 +1007,11 @@ void NumberStylePrefs::FlushIfDue(int64_t now, bool force) {
     return;
   }
   f.last_flush = now;
+  if (DeletedByUser(kNumberFile, f.watch)) {
+    f.watch.loaded = false;
+    g.Clear();
+    return;
+  }
   WriteFileAndWatch(kNumberFile, g.Serialize(), &f.watch);
   std::lock_guard<std::mutex> inner(g.mutex_);
   g.dirty_ = false;
@@ -1349,6 +1369,11 @@ void TypoLearned::FlushIfDue(int64_t now, bool force) {
     return;
   }
   f.last_flush = now;
+  if (DeletedByUser(kTypoFile, f.watch)) {
+    f.watch.loaded = false;
+    g.Clear();
+    return;
+  }
   WriteFileAndWatch(kTypoFile, g.Serialize(), &f.watch);
   std::lock_guard<std::mutex> inner(g.mutex_);
   g.dirty_ = false;
@@ -1627,10 +1652,23 @@ void TypoFix::FlushIfDue(int64_t now, bool force) {
     return;
   }
   f.last_flush = now;
+  if (DeletedByUser(kTypoFixFile, f.watch)) {
+    f.watch.loaded = false;
+    Clear();
+    return;
+  }
   WriteFileAndWatch(kTypoFixFile, Serialize(), &f.watch);
   TypoFixState& s = TypoFixData();
   std::lock_guard<std::mutex> inner(s.mutex);
   s.dirty = false;
+}
+
+void CheckLearnedFilesAtNextUse() {
+  for (FileState* f : {&AppMemoryFile(), &TypoFileState(), &TypoFixFileState(),
+                       &NumberFileState()}) {
+    std::lock_guard<std::mutex> lock(f->mutex);
+    f->last_check = 0;
+  }
 }
 
 }  // namespace mozc::prediction

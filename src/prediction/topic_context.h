@@ -128,7 +128,7 @@ class TopicContext {
 
   // Whether the field text and モジレコ's text may be used for `request`.
   // No in password / number / phone / non-prose / private fields, incognito,
-  // no-history mode, with sakiyomi off or in 標準変換 (plain mode), in an
+  // no-history mode, with sakiyomi off, in an
   // application whose sakiyomi features are off, and in an application on
   // モジレコ's exclusion list.
   static bool MayUseContext(const ConversionRequest& request);
