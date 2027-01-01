@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: released, mode: aj, aj: vert, shard: "0/1"}
-          - {ver: 52472121392, mode: aj, aj: vert, shard: "0/1"}
+          - {ver: released, mode: aj, aj: art, shard: "0/1"}
+          - {ver: released, mode: aj, aj: art, shard: "0/2"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -34,7 +34,7 @@ jobs:
         run: |
           set -eu
           mkdir -p w/n w/pb
-          released=https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0935-8f8ae87/mio.msi
+          released=https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261231-0611-f89899a/mio.msi
           if [ "${{ matrix.ver }}" = released ]; then
             curl -fsSL --retry 5 -o w/x.msi "$released"
           elif [ "${{ matrix.ver }}" != old ]; then

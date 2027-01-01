@@ -75,17 +75,19 @@ def one(x):
         if same: break
         say('KEYS', x['index'], attempt, typed)
     return live, got, late, same
-# The four sentences PC Watch typed into other IMEs (2026-12-28), three times each,
-# then its look at vertical writing.
-ART = [('sumomomomomomomomonouti', ['李も桃も桃のうち']), ('kishanokishagakishadekishasita', ['貴社の記者が汽車で帰社した']),
-       ('gittohabunoishu-wokakuninsiteshuusei', ['GitHubのIssueを確認して修正', 'GitHubのイシューを確認して修正']),
-       ('kijinokouseiwokimegenkouwokakiagetekouseiwotanomu', ['記事の構成を決め原稿を書き上げて校正を頼む'])]
+# The owner's sentence (かった three ways), its parts, and others of the same kind.
+def both(*w): return [x.replace('@', y) for x in w for y in ('あと', '後')]
+ART = [('kusawokattaatoninekowokattanohanekonoesawokattakarada', both(*['草を刈った@に猫を飼ったのは%sの%sを買ったからだ' % (c, e) for c in ('猫', 'ネコ') for e in ('餌', 'エサ', 'えさ')])),
+       ('kusawokatta', ['草を刈った']), ('nekowokatta', ['猫を飼った']), ('nekonoesawokatta', ['猫の餌を買った', '猫のエサを買った', '猫のえさを買った']),
+       ('kusawokattaatoninekowokatta', both('草を刈った@に猫を飼った')),
+       ('shibawokattaatoniinuwokatta', both('芝を刈った@に犬を飼った')),
+       ('inuwokattakarainunofukuwokatta', ['犬を飼ったから犬の服を買った'])]
 def article():
     for n in range(3):
         for i, (keys, want) in enumerate(ART, 1):
             put('')
             for ch in keys: key(ch)
-            time.sleep(1.5); live = value(); tap('space'); time.sleep(0.35); got = value(); time.sleep(1.2); late = value()
+            time.sleep(1.5); live = value(); i == 1 and n == 0 and shot('whole-live'); tap('space'); time.sleep(0.35); got = value(); time.sleep(1.2); late = value(); i == 1 and n == 0 and shot('whole-space')
             say('ART', n, i, 'live', live, 'space', got, 'late', late, 'ok', [nfkc(v).lower() in {nfkc(w).lower() for w in want} for v in (live, got, late)]); leave()
 def vertical():
     place(EH, 60, 20, 900, 740); time.sleep(1); put('')
