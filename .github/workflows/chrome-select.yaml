@@ -1,5 +1,5 @@
 name: Chrome select (Windows)
-# Eleventh round: the released 1.2.69 (base, old) against run 53221262362 (new). Records only.
+# Twelfth round: the released 1.2.69 (base, old) against run 53233493304 (new). Records only.
 on:
   push:
     branches: [wip/chrome-select]
@@ -13,33 +13,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "speed", "rep": "pair-1", "args": ""}
-          - {"ver": "old", "suite": "speed", "rep": "pair-2", "args": ""}
-          - {"ver": "old", "suite": "speed", "rep": "pair-3", "args": ""}
-          - {"ver": "new", "suite": "speed", "rep": "only-1", "args": ""}
-          - {"ver": "base", "suite": "speed", "rep": "only-1", "args": ""}
-          - {"ver": "old", "suite": "upgrade", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "speed", "rep": "only-2", "args": ""}
-          - {"ver": "base", "suite": "speed", "rep": "only-2", "args": ""}
-          - {"ver": "old", "suite": "upgrade", "rep": 2, "args": ""}
-          - {"ver": "base", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "base", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "base", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "base", "suite": "gray", "rep": 1, "args": ""}
-          - {"ver": "base", "suite": "danger", "rep": "chrome", "args": "chrome live 2 same_click"}
-          - {"ver": "base", "suite": "address", "rep": "chrome", "args": "chrome"}
-          - {"ver": "base", "suite": "danger", "rep": "edge", "args": "edge live 2 same_click"}
-          - {"ver": "base", "suite": "address", "rep": "edge", "args": "edge"}
-          - {"ver": "new", "suite": "std", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "std", "rep": 2, "args": ""}
-          - {"ver": "new", "suite": "amode", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "gray", "rep": 1, "args": ""}
-          - {"ver": "new", "suite": "danger", "rep": "chrome", "args": "chrome live 2 same_click"}
-          - {"ver": "new", "suite": "address", "rep": "chrome", "args": "chrome"}
-          - {"ver": "new", "suite": "danger", "rep": "edge", "args": "edge live 2 same_click"}
-          - {"ver": "new", "suite": "address", "rep": "edge", "args": "edge"}
+          - {"ver": "old", "suite": "speed", "rep": "ab-1", "args": "", "order": "ab"}
+          - {"ver": "old", "suite": "speed", "rep": "ab-2", "args": "", "order": "ab"}
+          - {"ver": "old", "suite": "speed", "rep": "ab-3", "args": "", "order": "ab"}
+          - {"ver": "ba", "suite": "speed", "rep": "ba-1", "args": "", "order": "ba"}
+          - {"ver": "ba", "suite": "speed", "rep": "ba-2", "args": "", "order": "ba"}
+          - {"ver": "old", "suite": "upgrade", "rep": 1, "args": "", "order": ""}
+          - {"ver": "new", "suite": "std", "rep": 1, "args": "", "order": ""}
+          - {"ver": "new", "suite": "amode", "rep": 1, "args": "", "order": ""}
+          - {"ver": "new", "suite": "gray", "rep": 1, "args": "", "order": ""}
+          - {"ver": "new", "suite": "danger", "rep": "chrome", "args": "chrome live 2 same_click", "order": ""}
+          - {"ver": "new", "suite": "address", "rep": "chrome", "args": "chrome", "order": ""}
+          - {"ver": "new", "suite": "danger", "rep": "edge", "args": "edge live 2 same_click", "order": ""}
+          - {"ver": "new", "suite": "address", "rep": "edge", "args": "edge", "order": ""}
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,6 +37,7 @@ jobs:
             tools/round7
             tools/round8
             tools/round11
+            tools/round12
       - uses: actions/checkout@v6
         with:
           ref: f89899a477f18778987025ca6494252a3875cabd
@@ -69,8 +58,9 @@ jobs:
           get() { gh run download "$1" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n; mv w/n/*.msi "$2"; }
           case "${{ matrix.ver }}" in
             base) curl -fsSL --retry 5 -o w/x.msi "$base"; cp w/x.msi w/new.msi ;;
-            new) get 53221262362 w/x.msi; cp w/x.msi w/new.msi ;;
-            old) curl -fsSL --retry 5 -o w/x.msi "$base"; get 53221262362 w/new.msi ;;
+            new) get 53233493304 w/x.msi; cp w/x.msi w/new.msi ;;
+            ba) get 53233493304 w/x.msi; curl -fsSL --retry 5 -o w/new.msi "$base" ;;
+            old) curl -fsSL --retry 5 -o w/x.msi "$base"; get 53233493304 w/new.msi ;;
           esac
           sha256sum w/x.msi w/new.msi
           cd released/src && python -m grpc_tools.protoc -I. --python_out=../../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
@@ -80,11 +70,12 @@ jobs:
           PYTHONUTF8: '1'
           VER: ${{ matrix.ver }}
           BACK: '1'
+          ORDER: ${{ matrix.order }}
         run: |
           case "${{ matrix.suite }}" in
             std) python -u tools/round6/std/real.py w new-slip ;;
             amode) python -u tools/round6/amode/real.py w new-quick ;;
-            speed) python -u tools/round11/speed.py w ;;
+            speed) python -u tools/round12/speed.py w ;;
             upgrade) python -u tools/round7/upgrade.py w ;;
             *) python -u tools/round8/${{ matrix.suite }}.py w ${{ matrix.args }} ;;
           esac
