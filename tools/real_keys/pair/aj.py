@@ -76,7 +76,7 @@ def one(x):
         say('KEYS', x['index'], attempt, typed)
     return live, got, late, same
 # One homophone twice in a sentence: same.tsv, the owner's sentence first.
-ART = [(k, a.split('|')) for _, k, a in (l.split('\t') for l in (Path(__file__).resolve().parent if '__file__' in globals() else Path('tools/real_keys/pair')).joinpath('same.tsv').read_text('utf-8').splitlines())]
+ART = [(k, a.split('|')) for _, k, a in (l.split('\t') for l in (HERE / 'same.tsv').read_text('utf-8').splitlines())]
 def article():
     for n in range(2):
         for i, (keys, want) in enumerate(ART, 1):
