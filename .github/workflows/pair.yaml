@@ -13,8 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: released, mode: aj, aj: art, shard: "0/1"}
           - {ver: released, mode: aj, aj: art, shard: "0/2"}
+          - {ver: released, mode: aj, aj: art, shard: "1/2"}
+          - {ver: 53221262362, mode: aj, aj: art, shard: "0/2"}
+          - {ver: 53221262362, mode: aj, aj: art, shard: "1/2"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:

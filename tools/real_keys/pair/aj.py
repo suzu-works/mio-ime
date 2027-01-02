@@ -75,16 +75,12 @@ def one(x):
         if same: break
         say('KEYS', x['index'], attempt, typed)
     return live, got, late, same
-# The owner's sentence (かった three ways), its parts, and others of the same kind.
-def both(*w): return [x.replace('@', y) for x in w for y in ('あと', '後')]
-ART = [('kusawokattaatoninekowokattanohanekonoesawokattakarada', both(*['草を刈った@に猫を飼ったのは%sの%sを買ったからだ' % (c, e) for c in ('猫', 'ネコ') for e in ('餌', 'エサ', 'えさ')])),
-       ('kusawokatta', ['草を刈った']), ('nekowokatta', ['猫を飼った']), ('nekonoesawokatta', ['猫の餌を買った', '猫のエサを買った', '猫のえさを買った']),
-       ('kusawokattaatoninekowokatta', both('草を刈った@に猫を飼った')),
-       ('shibawokattaatoniinuwokatta', both('芝を刈った@に犬を飼った')),
-       ('inuwokattakarainunofukuwokatta', ['犬を飼ったから犬の服を買った'])]
+# One homophone twice in a sentence: same.tsv, the owner's sentence first.
+ART = [(k, a.split('|')) for _, k, a in (l.split('\t') for l in (Path(__file__).resolve().parent if '__file__' in globals() else Path('tools/real_keys/pair')).joinpath('same.tsv').read_text('utf-8').splitlines())]
 def article():
-    for n in range(3):
+    for n in range(2):
         for i, (keys, want) in enumerate(ART, 1):
+            if i % n0 != i0: continue
             put('')
             for ch in keys: key(ch)
             time.sleep(1.5); live = value(); i == 1 and n == 0 and shot('whole-live'); tap('space'); time.sleep(0.35); got = value(); time.sleep(1.2); late = value(); i == 1 and n == 0 and shot('whole-space')
