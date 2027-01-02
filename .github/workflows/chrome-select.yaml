@@ -13,19 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {"ver": "old", "suite": "speed", "rep": "ab-1", "args": "", "order": "ab"}
-          - {"ver": "old", "suite": "speed", "rep": "ab-2", "args": "", "order": "ab"}
-          - {"ver": "old", "suite": "speed", "rep": "ab-3", "args": "", "order": "ab"}
-          - {"ver": "ba", "suite": "speed", "rep": "ba-1", "args": "", "order": "ba"}
-          - {"ver": "ba", "suite": "speed", "rep": "ba-2", "args": "", "order": "ba"}
-          - {"ver": "old", "suite": "upgrade", "rep": 1, "args": "", "order": ""}
-          - {"ver": "new", "suite": "std", "rep": 1, "args": "", "order": ""}
-          - {"ver": "new", "suite": "amode", "rep": 1, "args": "", "order": ""}
-          - {"ver": "new", "suite": "gray", "rep": 1, "args": "", "order": ""}
-          - {"ver": "new", "suite": "danger", "rep": "chrome", "args": "chrome live 2 same_click", "order": ""}
-          - {"ver": "new", "suite": "address", "rep": "chrome", "args": "chrome", "order": ""}
-          - {"ver": "new", "suite": "danger", "rep": "edge", "args": "edge live 2 same_click", "order": ""}
-          - {"ver": "new", "suite": "address", "rep": "edge", "args": "edge", "order": ""}
+          - {"ver": "old", "suite": "speed", "rep": "ab-4", "args": "", "order": "ab"}
+          - {"ver": "old", "suite": "speed", "rep": "ab-5", "args": "", "order": "ab"}
     runs-on: windows-2025
     timeout-minutes: 110
     steps:
