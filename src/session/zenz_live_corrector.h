@@ -3,7 +3,9 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -154,7 +156,8 @@ class ZenzLiveCorrector {
   void SubmitAhead(ZenzLiveRequest request);
 
   // Waits for the result of `generation` at most this long. A result that
-  // comes later is dropped.
+  // comes later is dropped. Once there is an answer, its second look gets
+  // kRecheckWait at most.
   std::optional<ZenzLiveResponse> WaitResult(uint32_t generation,
                                              absl::Duration timeout);
 
@@ -162,6 +165,9 @@ class ZenzLiveCorrector {
   std::optional<ZenzLiveResponse> TakeResult(uint32_t generation);
 
  private:
+  static constexpr absl::Duration kRecheckWait = absl::Milliseconds(120);
+  static constexpr size_t kMaxShortAnswers = 16;
+
   void WorkerLoop();
   // The places of `response` worth a second question, asked in short pieces.
   void Recheck(const ZenzLiveRequest& request, uint64_t request_epoch,
@@ -182,6 +188,9 @@ class ZenzLiveCorrector {
   std::optional<ZenzLiveResponse> latest_result_;
   // The answer while it is being checked again: for who can wait no longer.
   std::optional<ZenzLiveResponse> unchecked_result_;
+  // The last short questions and their answers, in memory only: a sentence is
+  // looked at again after every pause. Used by the worker alone.
+  std::deque<std::pair<std::string, std::string>> short_answers_;
   // Incremented on every Submit()/CancelPending(). Protects against stale
   // in-flight completion even when generation values happen to be reused.
   uint64_t request_epoch_ = 0;

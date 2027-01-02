@@ -38,6 +38,8 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/match.h"
+#include "absl/strings/str_join.h"
 #include "absl/strings/string_view.h"
 #include "base/util.h"
 #include "session/zenz_segment_projection.h"
@@ -48,7 +50,7 @@ namespace {
 // A kanji reads at most this many kana (志 こころざし, 承 うけたまわ).
 constexpr size_t kMaxKanaOfOneLetter = 5;
 // Each question takes some ten milliseconds.
-constexpr int kMaxQuestions = 3;
+constexpr size_t kMaxQuestions = 3;
 
 char32_t ToHiragana(char32_t c) {
   return (0x30A1 <= c && c <= 0x30F6) ? c - 0x60 : c;
@@ -176,7 +178,8 @@ std::vector<std::string> SplitValueByReading(
 
 std::string RecheckRepeatedReading(
     const std::vector<ZenzBaselineSegment>& segments, absl::string_view value,
-    const std::function<std::optional<std::string>(const std::string&)>& ask) {
+    const std::function<std::optional<std::string>(
+        const std::string& reading, const std::string& so_far)>& ask) {
   const std::string unchanged(value);
   if (segments.size() < 3) {
     return unchanged;
@@ -197,50 +200,66 @@ std::string RecheckRepeatedReading(
                       LeadingKanji(Util::Utf8ToUtf32(values[i]))});
   }
 
-  std::vector<std::string> result = values;
-  int questions = 0;
+  // A later place repeats what is already written: it is the likely slip and
+  // comes first. 犬も飼った after 猫を飼って means the same word again.
+  struct Place {
+    size_t index;
+    bool likely_slip;
+  };
+  std::vector<Place> places;
   for (size_t i = 0; i < pieces.size(); ++i) {
     const Piece& piece = pieces[i];
-    if (piece.zenz_kanji.empty() || piece.zenz_kanji == piece.mozc_kanji) {
+    if (piece.zenz_kanji.empty() || piece.mozc_kanji.empty() ||
+        piece.zenz_kanji == piece.mozc_kanji) {
       continue;
     }
-    const bool repeated = std::any_of(
-        pieces.begin(), pieces.end(), [&](const Piece& other) {
-          return &other != &piece && other.zenz_kanji == piece.zenz_kanji &&
-                 SameStartOfReading(other, piece);
-        });
-    if (!repeated) {
+    const auto same = [&](const Piece& other) {
+      return other.zenz_kanji == piece.zenz_kanji &&
+             SameStartOfReading(other, piece);
+    };
+    const bool earlier =
+        std::any_of(pieces.begin(), pieces.begin() + i, same);
+    if (!earlier && std::none_of(pieces.begin() + i + 1, pieces.end(), same)) {
       continue;
     }
+    places.push_back(
+        {i, earlier && !absl::EndsWith(pieces[i - 1].key, "も")});
+  }
+  std::stable_partition(places.begin(), places.end(),
+                        [](const Place& place) { return place.likely_slip; });
+  if (places.size() > kMaxQuestions) {
+    places.resize(kMaxQuestions);
+  }
+
+  std::vector<std::string> so_far = values;
+  for (const Place& place : places) {
+    if (place.likely_slip) {
+      so_far[place.index] = pieces[place.index].mozc;
+    }
+  }
+  for (const Place& place : places) {
+    const size_t i = place.index;
+    const Piece& piece = pieces[i];
     const bool next =
         i == 0 || (BelongsToNext(piece) && i + 1 < pieces.size());
     const size_t first = next ? i : i - 1;
-    if (++questions > kMaxQuestions) {
-      break;
-    }
     const std::vector<std::string> short_keys = {pieces[first].key,
                                                  pieces[first + 1].key};
     const std::optional<std::string> answer =
-        ask(short_keys[0] + short_keys[1]);
+        ask(short_keys[0] + short_keys[1], absl::StrJoin(so_far, ""));
     if (!answer.has_value()) {
       break;
     }
     const std::vector<std::string> split =
         SplitValueByReading(short_keys, *answer);
-    if (split.size() != 2) {
-      continue;
-    }
-    const std::string& again = split[i - first];
-    if (LeadingKanji(Util::Utf8ToUtf32(again)) == piece.mozc_kanji &&
-        !piece.mozc_kanji.empty()) {
-      result[i] = again;
+    so_far[i] = values[i];
+    if (split.size() == 2 &&
+        LeadingKanji(Util::Utf8ToUtf32(split[i - first])) ==
+            piece.mozc_kanji) {
+      so_far[i] = split[i - first];
     }
   }
-  std::string joined;
-  for (const std::string& part : result) {
-    joined += part;
-  }
-  return joined;
+  return absl::StrJoin(so_far, "");
 }
 
 }  // namespace mozc::session

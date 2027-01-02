@@ -1,5 +1,6 @@
 #include "session/zenz_live_corrector.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -7,6 +8,8 @@
 #include <utility>
 
 #include "absl/log/log.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "session/zenz_prompt_builder.h"
 #include "session/zenz_repeated_reading.h"
 
@@ -99,17 +102,25 @@ void ZenzLiveCorrector::CancelPending() {
 std::optional<ZenzLiveResponse> ZenzLiveCorrector::WaitResult(
     uint32_t generation, absl::Duration timeout) {
   std::unique_lock<std::mutex> lock(mu_);
-  const bool ready = result_cv_.wait_for(
-      lock, absl::ToChronoMilliseconds(timeout), [&] {
-        return stop_ || (latest_result_.has_value() &&
-                         latest_result_->generation == generation);
-      });
-  if (!ready && !stop_ && unchecked_result_.has_value() &&
-      unchecked_result_->generation == generation) {
-    latest_result_ = std::move(unchecked_result_);
-    // Nobody waits for the rest of the check.
-    ++request_epoch_;
-    if (client_) client_->RequestCancel();
+  const auto is_for = [&](const std::optional<ZenzLiveResponse>& result) {
+    return result.has_value() && result->generation == generation;
+  };
+  const absl::Time deadline = absl::Now() + timeout;
+  result_cv_.wait_for(lock, absl::ToChronoMilliseconds(timeout), [&] {
+    return stop_ || is_for(latest_result_) || is_for(unchecked_result_);
+  });
+  if (!stop_ && !is_for(latest_result_) && is_for(unchecked_result_)) {
+    const absl::Duration rest =
+        std::clamp(deadline - absl::Now(), absl::ZeroDuration(), kRecheckWait);
+    result_cv_.wait_for(lock, absl::ToChronoMilliseconds(rest), [&] {
+      return stop_ || is_for(latest_result_) || !is_for(unchecked_result_);
+    });
+    if (!stop_ && !is_for(latest_result_) && is_for(unchecked_result_)) {
+      latest_result_ = std::move(unchecked_result_);
+      // Nobody waits for the rest of the check.
+      ++request_epoch_;
+      if (client_) client_->RequestCancel();
+    }
   }
   if (!latest_result_.has_value() ||
       latest_result_->generation != generation) {
@@ -148,19 +159,24 @@ std::optional<ZenzLiveResponse> ZenzLiveCorrector::TakeResult(
 void ZenzLiveCorrector::Recheck(const ZenzLiveRequest& request,
                                 uint64_t request_epoch,
                                 ZenzLiveResponse* response) {
-  bool first = true;
   response->value = RecheckRepeatedReading(
       request.recheck_segments, response->value,
-      [&](const std::string& reading) -> std::optional<std::string> {
+      [&](const std::string& reading,
+          const std::string& so_far) -> std::optional<std::string> {
+        for (const auto& [asked, answer] : short_answers_) {
+          if (asked == reading) {
+            return answer;
+          }
+        }
         {
           std::lock_guard<std::mutex> lock(mu_);
           if (stop_ || request_epoch != request_epoch_) {
             return std::nullopt;
           }
-          if (std::exchange(first, false)) {
-            unchecked_result_ = *response;
-          }
+          unchecked_result_ = *response;
+          unchecked_result_->value = so_far;
         }
+        result_cv_.notify_all();
         ZenzLiveRequest question = request;
         question.key = reading;
         question.left_context.clear();
@@ -168,11 +184,15 @@ void ZenzLiveCorrector::Recheck(const ZenzLiveRequest& request,
         const ZenzPromptBuilder builder;
         question.reading_katakana = builder.HiraganaToKatakana(reading);
         question.prompt = builder.Build(reading, ZenzPromptOptions());
-        const ZenzLiveResponse answer = client_->Convert(question);
+        ZenzLiveResponse answer = client_->Convert(question);
         if (!answer.ok) {
           return std::nullopt;
         }
-        return answer.value;
+        short_answers_.emplace_front(reading, answer.value);
+        if (short_answers_.size() > kMaxShortAnswers) {
+          short_answers_.pop_back();
+        }
+        return std::move(answer.value);
       });
 }
 

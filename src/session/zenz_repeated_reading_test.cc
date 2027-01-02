@@ -45,12 +45,15 @@ using Segments = std::vector<ZenzBaselineSegment>;
 struct Asked {
   std::map<std::string, std::string> answers;
   std::vector<std::string> questions;
+  std::vector<std::string> so_far;
 
   std::string Run(const Segments& segments, const std::string& value) {
     return RecheckRepeatedReading(
         segments, value,
-        [this](const std::string& key) -> std::optional<std::string> {
+        [this](const std::string& key,
+               const std::string& value) -> std::optional<std::string> {
           questions.push_back(key);
+          so_far.push_back(value);
           const auto it = answers.find(key);
           if (it == answers.end()) {
             return std::nullopt;
@@ -89,7 +92,12 @@ TEST(ZenzRepeatedReadingTest, TheSecondHomophoneIsAskedAlone) {
                        {"かったからだ", "買ったからだ"}},
                       "草を刈った後に猫を刈ったのは猫の餌を刈ったからだ"),
             "草を刈った後に猫を飼ったのは猫の餌を買ったからだ");
-  EXPECT_EQ(asked.questions.size(), 3);
+  // What only repeats comes first; without time the dictionary has the word.
+  EXPECT_EQ(asked.questions,
+            (std::vector<std::string>{"ねこをかったのは", "えさをかったからだ",
+                                      "くさをかった"}));
+  EXPECT_EQ(asked.so_far[0],
+            "草を刈った後に猫を飼ったのは猫の餌を買ったからだ");
 }
 
 TEST(ZenzRepeatedReadingTest, ANounIsAskedWithWhatFollows) {
@@ -133,6 +141,7 @@ TEST(ZenzRepeatedReadingTest, AnAnswerTheDictionaryDoesNotShareChangesNothing) {
   Asked silent;
   EXPECT_EQ(silent.Run(grass, "草を刈って芝も刈った"), "草を刈って芝も刈った");
   EXPECT_EQ(silent.questions.size(), 1);
+  EXPECT_EQ(silent.so_far[0], "草を刈って芝も刈った");
 }
 
 }  // namespace

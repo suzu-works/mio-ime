@@ -46,12 +46,16 @@ namespace mozc::session {
 //
 // Where the model wrote the same kanji twice for the same reading and the
 // dictionary disagrees at one of them, that place is asked again in a short
-// piece (`ask`: reading -> answer, nullopt = no answer, stop). Only when the
-// short answer and the dictionary agree is the place changed. Without such a
-// place nothing is asked. Returns the value to use.
+// piece. Only when the short answer and the dictionary agree is the place
+// changed. Without such a place nothing is asked. Returns the value to use.
+//
+// `ask(reading, so_far)` answers a reading (nullopt = no answer, stop).
+// `so_far` is what to use when there is no time for the answer: the places not
+// asked yet that only repeat an earlier kanji have the word of the dictionary.
 std::string RecheckRepeatedReading(
     const std::vector<ZenzBaselineSegment>& segments, absl::string_view value,
-    const std::function<std::optional<std::string>(const std::string&)>& ask);
+    const std::function<std::optional<std::string>(
+        const std::string& reading, const std::string& so_far)>& ask);
 
 // Cuts `value` at the borders of `keys` with the kana in it as the guide.
 // Empty when a border is not clear.

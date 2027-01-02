@@ -2847,7 +2847,11 @@ written. Asked for ねこをかった alone it says 飼った.
 the same reading and the dictionary disagrees at one of them, that place is asked
 again as two segments (at most 3 questions, on the corrector's own thread, the
 next key ends them). It changes only when the short answer and the dictionary
-agree. Who cannot wait (Space) gets the first answer. No word list.
+agree. Later places come first: they are the ones that repeat. Space waits at
+most 120 ms for this (`kRecheckWait`) and then takes what is known so far, with
+the word of the dictionary at later places not asked yet (right more often than
+the repeated kanji, except after も). The last 16 short answers are kept in
+memory, so a pause in the middle of a sentence does not ask twice. No word list.
 
 Tried and left out: asking where the dictionary agrees too, and taking a third
 spelling (地震 comes right, 芝も刈った goes wrong). What Zenz does not know even in
