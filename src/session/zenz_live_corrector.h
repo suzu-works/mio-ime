@@ -11,8 +11,10 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "absl/time/time.h"
+#include "session/zenz_segment_projection.h"
 
 namespace mozc {
 namespace session {
@@ -32,6 +34,10 @@ struct ZenzLiveRequest {
 
   // Current visible Mozc live conversion result.
   std::string mozc_value;
+
+  // The same by segment, when the prompt has the reading as it was typed. Used
+  // to ask again where the model wrote one homophone twice; empty = not asked.
+  std::vector<ZenzBaselineSegment> recheck_segments;
 
   // Runtime options.
   std::string pipe_name;
@@ -157,6 +163,9 @@ class ZenzLiveCorrector {
 
  private:
   void WorkerLoop();
+  // The places of `response` worth a second question, asked in short pieces.
+  void Recheck(const ZenzLiveRequest& request, uint64_t request_epoch,
+               ZenzLiveResponse* response);
 
   std::unique_ptr<ZenzClient> client_;
 
@@ -171,6 +180,8 @@ class ZenzLiveCorrector {
   std::optional<ZenzLiveRequest> ahead_request_;
   bool reading_ahead_ = false;
   std::optional<ZenzLiveResponse> latest_result_;
+  // The answer while it is being checked again: for who can wait no longer.
+  std::optional<ZenzLiveResponse> unchecked_result_;
   // Incremented on every Submit()/CancelPending(). Protects against stale
   // in-flight completion even when generation values happen to be reused.
   uint64_t request_epoch_ = 0;

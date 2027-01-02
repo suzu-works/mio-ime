@@ -99,6 +99,17 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "zenz_repeated_reading",
+    srcs = ["zenz_repeated_reading.cc"],
+    hdrs = ["zenz_repeated_reading.h"],
+    deps = [
+        ":zenz_segment_projection",
+        "//base:util",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_library(
     name = "zenz_orthography_policy",
     srcs = ["zenz_orthography_policy.cc"],
     hdrs = ["zenz_orthography_policy.h"],
@@ -229,6 +240,7 @@ mozc_cc_library(
         ":zenz_feedback_store",
         ":zenz_output_validator",
         ":zenz_prompt_builder",
+        ":zenz_repeated_reading",
         ":zenz_segment_projection",
         ":zenz_text_privacy_analyzer",
         "//base:clock",
@@ -387,6 +399,17 @@ mozc_cc_test(
         ":session",
         "//testing:gunit_main",
         "//zenz:wire_protocol",
+    ],
+)
+
+mozc_cc_test(
+    name = "zenz_repeated_reading_test",
+    size = "small",
+    srcs = ["zenz_repeated_reading_test.cc"],
+    deps = [
+        ":zenz_repeated_reading",
+        ":zenz_segment_projection",
+        "//testing:gunit_main",
     ],
 )
 
