@@ -67,6 +67,8 @@ jobs:
             //session:zenz_adoption_policy_test \
             //session:inline_completion_test \
             //session:zenz_topic_hint_test \
+            //session:zenz_repeated_reading_test \
+            //session:zenz_live_corrector_test \
             //session:typing_history_test \
             //session:first_run_welcome_test \
             //session:monthly_recap_test \

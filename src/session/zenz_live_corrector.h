@@ -3,7 +3,9 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -11,8 +13,10 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "absl/time/time.h"
+#include "session/zenz_segment_projection.h"
 
 namespace mozc {
 namespace session {
@@ -32,6 +36,10 @@ struct ZenzLiveRequest {
 
   // Current visible Mozc live conversion result.
   std::string mozc_value;
+
+  // The same by segment, when the prompt has the reading as it was typed. Used
+  // to ask again where the model wrote one homophone twice; empty = not asked.
+  std::vector<ZenzBaselineSegment> recheck_segments;
 
   // Runtime options.
   std::string pipe_name;
@@ -148,7 +156,8 @@ class ZenzLiveCorrector {
   void SubmitAhead(ZenzLiveRequest request);
 
   // Waits for the result of `generation` at most this long. A result that
-  // comes later is dropped.
+  // comes later is dropped. Once there is an answer, its second look gets
+  // kRecheckWait at most.
   std::optional<ZenzLiveResponse> WaitResult(uint32_t generation,
                                              absl::Duration timeout);
 
@@ -156,7 +165,13 @@ class ZenzLiveCorrector {
   std::optional<ZenzLiveResponse> TakeResult(uint32_t generation);
 
  private:
+  static constexpr absl::Duration kRecheckWait = absl::Milliseconds(120);
+  static constexpr size_t kMaxShortAnswers = 16;
+
   void WorkerLoop();
+  // The places of `response` worth a second question, asked in short pieces.
+  void Recheck(const ZenzLiveRequest& request, uint64_t request_epoch,
+               ZenzLiveResponse* response);
 
   std::unique_ptr<ZenzClient> client_;
 
@@ -171,6 +186,11 @@ class ZenzLiveCorrector {
   std::optional<ZenzLiveRequest> ahead_request_;
   bool reading_ahead_ = false;
   std::optional<ZenzLiveResponse> latest_result_;
+  // The answer while it is being checked again: for who can wait no longer.
+  std::optional<ZenzLiveResponse> unchecked_result_;
+  // The last short questions and their answers, in memory only: a sentence is
+  // looked at again after every pause. Used by the worker alone.
+  std::deque<std::pair<std::string, std::string>> short_answers_;
   // Incremented on every Submit()/CancelPending(). Protects against stale
   // in-flight completion even when generation values happen to be reused.
   uint64_t request_epoch_ = 0;

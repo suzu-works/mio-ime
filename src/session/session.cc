@@ -8227,6 +8227,9 @@ bool Session::AdvancePendingZenzLiveCorrection(
     request.prompt = pending_zenz_live_.prompt;
     request.left_context = pending_zenz_live_.left_context;
     request.mozc_value = pending_zenz_live_.mozc_value;
+    if (pending_zenz_live_.prompt_reading == pending_zenz_live_.key) {
+      request.recheck_segments = pending_zenz_live_.baseline_segments;
+    }
     request.pipe_name = config.zenz_live_correction_pipe_name();
     // A long text takes longer: 80 characters about 400 msec on a slow machine.
     request.timeout_msec = std::max<uint32_t>(

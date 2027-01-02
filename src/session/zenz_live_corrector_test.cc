@@ -1,5 +1,6 @@
 #include "session/zenz_live_corrector.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -11,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "testing/gunit.h"
 
 namespace mozc {
@@ -295,6 +298,90 @@ TEST(ZenzLiveCorrectorTest, CancelBeforeTransportRegistrationIsNotLost) {
   auto second = WaitForResult(&corrector, 302);
   ASSERT_TRUE(second.has_value());
   EXPECT_TRUE(fake->WasNotified());
+}
+
+// Answers by reading; the short question can be held back.
+class RepeatingClient final : public ZenzClient {
+ public:
+  explicit RepeatingClient(bool hold) : hold_(hold) {}
+  int short_questions() const { return short_questions_; }
+  bool IsAvailable() const override { return true; }
+  ZenzLiveResponse Convert(const ZenzLiveRequest& request) override {
+    ScopedInterrupt interrupt(*this, [this] { cv_.notify_all(); });
+    ZenzLiveResponse response;
+    response.generation = request.generation;
+    response.key = request.key;
+    response.ok = true;
+    if (request.key == "せきをたってせきをした") {
+      response.value = "席を立って席をした";
+      return response;
+    }
+    ++short_questions_;
+    std::unique_lock<std::mutex> lock(mu_);
+    if (hold_) {
+      cv_.wait(lock, [this] { return IsStopRequested() || IsCancelRequested(); });
+      response.ok = false;
+      return response;
+    }
+    response.value = "咳をした";
+    return response;
+  }
+
+ private:
+  const bool hold_;
+  std::atomic<int> short_questions_{0};
+  std::mutex mu_;
+  std::condition_variable cv_;
+};
+
+ZenzLiveRequest RepeatedRequest() {
+  ZenzLiveRequest request;
+  request.generation = 7;
+  request.key = "せきをたってせきをした";
+  request.recheck_segments = {
+      {"せきを", "席を"}, {"たって", "立って"}, {"せきを", "咳を"}, {"した", "した"}};
+  return request;
+}
+
+TEST(ZenzLiveCorrectorTest, ARepeatedHomophoneIsAskedOnce) {
+  auto client = std::make_unique<RepeatingClient>(false);
+  const RepeatingClient* const raw = client.get();
+  ZenzLiveCorrector corrector(std::move(client));
+  corrector.Submit(RepeatedRequest());
+  const auto result = corrector.WaitResult(7, absl::Seconds(5));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->value, "席を立って咳をした");
+  EXPECT_EQ(result->key, "せきをたってせきをした");
+  corrector.Submit(RepeatedRequest());
+  const auto again = corrector.WaitResult(7, absl::Seconds(5));
+  ASSERT_TRUE(again.has_value());
+  EXPECT_EQ(again->value, "席を立って咳をした");
+  EXPECT_EQ(raw->short_questions(), 1);
+}
+
+TEST(ZenzLiveCorrectorTest, WhoCannotWaitGetsTheFirstAnswer) {
+  ZenzLiveCorrector corrector(std::make_unique<RepeatingClient>(true));
+  corrector.Submit(RepeatedRequest());
+  const absl::Time start = absl::Now();
+  const auto result = corrector.WaitResult(7, absl::Seconds(5));
+  EXPECT_LT(absl::Now() - start, absl::Seconds(2));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->value, "席を立って咳をした");
+  // The next one is served as usual.
+  ZenzLiveRequest plain = RepeatedRequest();
+  plain.generation = 8;
+  plain.recheck_segments.clear();
+  corrector.Submit(plain);
+  EXPECT_TRUE(corrector.WaitResult(8, absl::Seconds(5)).has_value());
+}
+
+TEST(ZenzLiveCorrectorTest, TheNextKeyEndsTheSecondQuestion) {
+  ZenzLiveCorrector corrector(std::make_unique<RepeatingClient>(true));
+  corrector.Submit(RepeatedRequest());
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  corrector.CancelPending();
+  EXPECT_FALSE(corrector.TakeResult(7).has_value());
+  EXPECT_FALSE(corrector.WaitResult(7, absl::Milliseconds(100)).has_value());
 }
 
 }  // namespace

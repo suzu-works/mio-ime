@@ -1,8 +1,17 @@
 #include "session/zenz_live_corrector.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <mutex>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "absl/log/log.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
+#include "session/zenz_prompt_builder.h"
+#include "session/zenz_repeated_reading.h"
 
 namespace mozc {
 namespace session {
@@ -40,6 +49,7 @@ void ZenzLiveCorrector::Stop() {
     latest_request_.reset();
     ahead_request_.reset();
     latest_result_.reset();
+    unchecked_result_.reset();
   }
   cv_.notify_all();
 
@@ -64,6 +74,7 @@ void ZenzLiveCorrector::Submit(ZenzLiveRequest request) {
     }
     latest_request_ = std::move(request);
     latest_result_.reset();
+    unchecked_result_.reset();
   }
   cv_.notify_one();
 }
@@ -85,27 +96,45 @@ void ZenzLiveCorrector::CancelPending() {
   }
   latest_request_.reset();
   latest_result_.reset();
+  unchecked_result_.reset();
 }
 
 std::optional<ZenzLiveResponse> ZenzLiveCorrector::WaitResult(
     uint32_t generation, absl::Duration timeout) {
   std::unique_lock<std::mutex> lock(mu_);
-  const bool ready = result_cv_.wait_for(
-      lock, absl::ToChronoMilliseconds(timeout), [&] {
-        return stop_ || (latest_result_.has_value() &&
-                         latest_result_->generation == generation);
-      });
-  if (!ready || !latest_result_.has_value() ||
+  const auto is_for = [&](const std::optional<ZenzLiveResponse>& result) {
+    return result.has_value() && result->generation == generation;
+  };
+  const absl::Time deadline = absl::Now() + timeout;
+  result_cv_.wait_for(lock, absl::ToChronoMilliseconds(timeout), [&] {
+    return stop_ || is_for(latest_result_) || is_for(unchecked_result_);
+  });
+  if (!stop_ && !is_for(latest_result_) && is_for(unchecked_result_)) {
+    const absl::Duration rest =
+        std::clamp(deadline - absl::Now(), absl::ZeroDuration(), kRecheckWait);
+    result_cv_.wait_for(lock, absl::ToChronoMilliseconds(rest), [&] {
+      return stop_ || is_for(latest_result_) || !is_for(unchecked_result_);
+    });
+    if (!stop_ && !is_for(latest_result_) && is_for(unchecked_result_)) {
+      latest_result_ = std::move(unchecked_result_);
+      // Nobody waits for the rest of the check.
+      ++request_epoch_;
+      if (client_) client_->RequestCancel();
+    }
+  }
+  if (!latest_result_.has_value() ||
       latest_result_->generation != generation) {
     // Nobody waits for it any more.
     ++request_epoch_;
     if (client_) client_->RequestCancel();
     latest_request_.reset();
     latest_result_.reset();
+    unchecked_result_.reset();
     return std::nullopt;
   }
   std::optional<ZenzLiveResponse> result = std::move(latest_result_);
   latest_result_.reset();
+  unchecked_result_.reset();
   return result;
 }
 
@@ -117,12 +146,54 @@ std::optional<ZenzLiveResponse> ZenzLiveCorrector::TakeResult(
   }
   if (latest_result_->generation != generation) {
     latest_result_.reset();
+    unchecked_result_.reset();
     return std::nullopt;
   }
 
   std::optional<ZenzLiveResponse> result = std::move(latest_result_);
   latest_result_.reset();
+  unchecked_result_.reset();
   return result;
+}
+
+void ZenzLiveCorrector::Recheck(const ZenzLiveRequest& request,
+                                uint64_t request_epoch,
+                                ZenzLiveResponse* response) {
+  response->value = RecheckRepeatedReading(
+      request.recheck_segments, response->value,
+      [&](const std::string& reading,
+          const std::string& so_far) -> std::optional<std::string> {
+        for (const auto& [asked, answer] : short_answers_) {
+          if (asked == reading) {
+            return answer;
+          }
+        }
+        {
+          std::lock_guard<std::mutex> lock(mu_);
+          if (stop_ || request_epoch != request_epoch_) {
+            return std::nullopt;
+          }
+          unchecked_result_ = *response;
+          unchecked_result_->value = so_far;
+        }
+        result_cv_.notify_all();
+        ZenzLiveRequest question = request;
+        question.key = reading;
+        question.left_context.clear();
+        question.mozc_value.clear();
+        const ZenzPromptBuilder builder;
+        question.reading_katakana = builder.HiraganaToKatakana(reading);
+        question.prompt = builder.Build(reading, ZenzPromptOptions());
+        ZenzLiveResponse answer = client_->Convert(question);
+        if (!answer.ok) {
+          return std::nullopt;
+        }
+        short_answers_.emplace_front(reading, answer.value);
+        if (short_answers_.size() > kMaxShortAnswers) {
+          short_answers_.pop_back();
+        }
+        return std::move(answer.value);
+      });
 }
 
 void ZenzLiveCorrector::WorkerLoop() {
@@ -169,6 +240,9 @@ void ZenzLiveCorrector::WorkerLoop() {
       response.debug = "zenz_client_unavailable";
     } else {
       response = client_->Convert(*request);
+      if (!ahead && response.ok && !request->recheck_segments.empty()) {
+        Recheck(*request, request_epoch, &response);
+      }
     }
 
     {
@@ -180,6 +254,7 @@ void ZenzLiveCorrector::WorkerLoop() {
       reading_ahead_ = false;
       if (!stop_ && !ahead && request_epoch == request_epoch_) {
         latest_result_ = std::move(response);
+        unchecked_result_.reset();
       }
     }
     result_cv_.notify_all();

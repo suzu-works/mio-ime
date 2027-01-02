@@ -2837,3 +2837,22 @@ the lines with the mouse and says what is wrong.
   the next word, 18 of 18). So the TIP commits by itself when the mouse is
   pressed, before the browser hears of it (`TipEditSession::CommitBeforeClick`,
   a mouse hook of that thread, only while something is being typed there).
+
+## One homophone twice in a sentence (2027-01-02)
+
+くさをかったあとにねこをかったのはねこのえさをかったからだ came out as 草を刈った
+後に猫を刈ったのは猫の餌を刈ったからだ: Zenz repeats the spelling it has just
+written. Asked for ねこをかった alone it says 飼った.
+`session/zenz_repeated_reading.{h,cc}`: where Zenz wrote the same kanji twice for
+the same reading and the dictionary disagrees at one of them, that place is asked
+again as two segments (at most 3 questions, on the corrector's own thread, the
+next key ends them). It changes only when the short answer and the dictionary
+agree. Later places come first: they are the ones that repeat. Space waits at
+most 120 ms for this (`kRecheckWait`) and then takes what is known so far, with
+the word of the dictionary at later places not asked yet (right more often than
+the repeated kanji, except after も). The last 16 short answers are kept in
+memory, so a pause in the middle of a sentence does not ask twice. No word list.
+
+Tried and left out: asking where the dictionary agrees too, and taking a third
+spelling (地震 comes right, 芝も刈った goes wrong). What Zenz does not know even in
+the short piece (厚い本, 橋を渡って箸を買う) stays wrong.
